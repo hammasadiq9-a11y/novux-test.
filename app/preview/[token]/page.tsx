@@ -6,11 +6,12 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-export default async function PreviewPage({ params }: { params: { token: string } }) {
+export default async function PreviewPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params
   const { data: project } = await supabase
     .from('projects')
     .select('name, html, preview_expires_at')
-    .eq('preview_token', params.token)
+    .eq('preview_token', token)
     .single()
 
   if (!project) notFound()
