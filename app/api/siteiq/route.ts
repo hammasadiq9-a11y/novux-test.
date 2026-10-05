@@ -465,11 +465,7 @@ export async function POST(req: NextRequest) {
 
     // Optionally save to Supabase if projectId provided
     if (projectId) {
-      const { createClient } = await import('@supabase/supabase-js')
-      const sb = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      )
+      const sb = getAdminClient()
       await sb.from('siteiq_reports').upsert({
         project_id: projectId,
         overall,
