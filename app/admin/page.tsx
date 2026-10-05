@@ -41,7 +41,6 @@ const FONTS = `
 `
 
 // ─── Admin guard — only Elsiddique can access this ─────────────────────────
-const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL ?? 'your@email.com'
 
 const Rule  = ({ style }: { style?: React.CSSProperties }) => <div style={{ height: '1px', backgroundColor: 'var(--border)', width: '100%', ...style }} />
 const Label = ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => (
@@ -188,13 +187,11 @@ export default function AdminPage() {
 
   // Auth guard
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session?.user || session.user.email !== ADMIN_EMAIL) {
-        setAuthed(false)
-        router.replace('/dashboard')
-      } else {
-        setAuthed(true)
-      }
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session?.user) { setAuthed(false); router.replace('/dashboard'); return }
+      const res = await fetch('/api/admin', { headers: { Authorization: `Bearer ${session.access_token}` } })
+      if (!res.ok) { setAuthed(false); router.replace('/dashboard'); return }
+      setAuthed(true)
     })
   }, [router])
 
@@ -204,37 +201,13 @@ export default function AdminPage() {
     const load = async () => {
       setLoading(true)
 
-      // Users — join profiles + project count
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, full_name, plan, created_at')
-        .order('created_at', { ascending: false })
-
-      const { data: projectCounts } = await supabase
-        .from('projects')
-        .select('user_id')
-
-      const countMap: Record<string, number> = {}
-      projectCounts?.forEach(p => { countMap[p.user_id] = (countMap[p.user_id] ?? 0) + 1 })
-
-      // Get emails from auth — admin only
-      // In production, store email in profiles table for easier access
-      const enrichedUsers: User[] = (profiles ?? []).map(p => ({
-        id:         p.id,
-        email:      p.id,   // replace with email if stored in profiles
-        full_name:  p.full_name ?? '',
-        plan:       p.plan ?? 'free',
-        created_at: p.created_at,
-        site_count: countMap[p.id] ?? 0,
-      }))
-      setUsers(enrichedUsers)
-
-      // Projects
-      const { data: proj } = await supabase
-        .from('projects')
-        .select('id, name, template, created_at, user_id')
-        .order('created_at', { ascending: false })
-      setProjects((proj ?? []).map(p => ({ ...p, user_email: '' })))
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) { setLoading(false); return }
+      const res = await fetch('/api/admin', { headers: { Authorization: `Bearer ${session.access_token}` } })
+      if (!res.ok) { setAuthed(false); setLoading(false); return }
+      const payload = await res.json()
+      setUsers(payload.users ?? [])
+      setProjects(payload.projects ?? [])
 
       setLoading(false)
     }
@@ -254,12 +227,18 @@ export default function AdminPage() {
     const user = users.find(u => u.id === userId)
     if (!user) return
     const newPlan = user.plan === 'banned' ? 'free' : 'banned'
-    await supabase.from('profiles').update({ plan: newPlan }).eq('id', userId)
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return
+    const res = await fetch('/api/admin', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ userId, plan: newPlan }) })
+    if (!res.ok) return
     setUsers(prev => prev.map(u => u.id === userId ? { ...u, plan: newPlan } : u))
   }
 
   const deleteSite = async (id: string) => {
-    await supabase.from('projects').delete().eq('id', id)
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) return
+    const res = await fetch(`/api/admin?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` } })
+    if (!res.ok) return
     setProjects(prev => prev.filter(p => p.id !== id))
   }
 
