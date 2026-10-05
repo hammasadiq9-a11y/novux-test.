@@ -80,13 +80,20 @@ export async function POST(req: NextRequest) {
     const slug = toSlug(businessName)
     if (!slug) return NextResponse.json({ error: 'Invalid business name' }, { status: 400 })
 
-    // 1 — Ensure the CF Pages project exists
+    // 1 — Authorize the project before spending Cloudflare resources
+    if (projectId) {
+      const sb = getAdminClient()
+      const { data: ownedProject } = await sb.from('projects').select('id').eq('id', projectId).eq('user_id', user.id).maybeSingle()
+      if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    }
+
+    // 2 — Ensure the CF Pages project exists
     const project = await ensureProject(slug)
     if (!project.ok) {
       return NextResponse.json({ error: project.error }, { status: 502 })
     }
 
-    // 2 — Deploy the HTML
+    // 3 — Deploy the HTML
     const deploy = await deployDirect(slug, html)
     if (!deploy.ok) {
       return NextResponse.json({ error: deploy.error }, { status: 502 })
@@ -94,11 +101,9 @@ export async function POST(req: NextRequest) {
 
     const liveUrl = deploy.url!
 
-    // 3 — Save deployment record only for a project owned by the authenticated user
+    // 4 — Save deployment record
     if (projectId) {
       const sb = getAdminClient()
-      const { data: ownedProject } = await sb.from('projects').select('id') .eq('id', projectId).eq('user_id', user.id).eq('user_id', user.id).maybeSingle()
-      if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
       await sb.from('deployments').insert({
         project_id: projectId,
         user_id:    user.id,
@@ -108,7 +113,7 @@ export async function POST(req: NextRequest) {
         deployed_at: new Date().toISOString(),
       })
       // Also update the project record
-      await sb.from('projects').update({ deployed_url: liveUrl, slug }).eq('id', projectId)
+      await sb.from('projects').update({ deployed_url: liveUrl, slug }).eq('id', projectId).eq('user_id', user.id)
     }
 
     return NextResponse.json({ url: liveUrl, slug })
