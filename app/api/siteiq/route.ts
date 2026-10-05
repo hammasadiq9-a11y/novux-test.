@@ -53,6 +53,7 @@ function parseHTML(html: string) {
   const metaTwitterCard = /<meta[^>]+name=["']twitter:card["']/i.test(html)
   const metaViewport    = /<meta[^>]+name=["']viewport["']/i.test(html)
   const metaThemeColor  = /<meta[^>]+name=["']theme-color["']/i.test(html)
+  const responsiveRules = /@media\s*\(|\bflex-wrap\s*:\s*wrap\b|grid-template-columns\s*:/i.test(html)
   const canonical       = /<link[^>]+rel=["']canonical["']/i.test(html)
   const schemaLD        = /<script[^>]+type=["']application\/ld\+json["']/i.test(html)
   const favicon         = /<link[^>]+rel=["'][^"']*icon[^"']*["']/i.test(html)
@@ -368,10 +369,10 @@ function buildDesign(p: ReturnType<typeof parseHTML>): Category {
       'Styles scattered — consolidate into <style> tag',
     ),
     check('responsive', 'Responsive Design', 15,
-      p.metaViewport && !/<table[^>]+width=["']\d+["']/i.test(''),
+      p.metaViewport && p.responsiveRules,
       p.metaViewport,
-      'Viewport meta present — likely responsive',
-      'Viewport set but check mobile layouts manually',
+      'Viewport meta and responsive CSS detected',
+      'Viewport set but responsive CSS signals are limited',
       'No viewport meta — not responsive',
     ),
   ]
