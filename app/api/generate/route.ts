@@ -100,8 +100,7 @@ Text: "${r.text}"`
 
 Use all ${reviews.length} review${reviews.length > 1 ? 's' : ''} in the testimonials section. Display star ratings visually.`
     : `
-TESTIMONIALS: You must write 3 specific, believable testimonials for this business.
-Each must include a full name, a role or descriptor relevant to this city and business type,
+TESTIMONIALS: No real reviews were supplied. Do NOT fabricate customer quotes, names, ratings, roles, or claims. Instead, omit testimonials or use clearly labelled placeholders such as “Customer testimonial goes here” that are obviously not presented as real.
 and a specific detail that could only apply to this exact business.
 No generic praise. No corporate language. Real human voices.`
 
