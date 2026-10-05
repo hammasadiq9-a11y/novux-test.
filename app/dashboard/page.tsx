@@ -596,7 +596,7 @@ useEffect(() => {
   const deleteSite = async (id: string) => {
     setToDelete(null)
     setSites(p => p.filter(s => s.id !== id))
-    await supabase.from('projects').delete().eq('id', id)
+    await supabase.from('projects').delete().eq('id', id).eq('user_id', session.user.id)
   }
 
   const hour     = new Date().getHours()
