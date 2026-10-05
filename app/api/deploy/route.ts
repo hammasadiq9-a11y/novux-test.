@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { getAdminClient, requireUser, validateHtml, validateText } from '@/lib/server-auth'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -65,9 +65,11 @@ async function hashString(str: string): Promise<string> {
 // ─── Route ────────────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
   try {
-    const { html, businessName, projectId, userId } = await req.json()
+    const user = await requireUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { html, businessName, projectId } = await req.json()
 
-    if (!html || !businessName) {
+    if (!validateHtml(html) || !validateText(businessName, 120)) {
       return NextResponse.json({ error: 'html and businessName are required' }, { status: 400 })
     }
 
@@ -76,6 +78,7 @@ export async function POST(req: NextRequest) {
     }
 
     const slug = toSlug(businessName)
+    if (!slug) return NextResponse.json({ error: 'Invalid business name' }, { status: 400 })
 
     // 1 — Ensure the CF Pages project exists
     const project = await ensureProject(slug)
@@ -91,15 +94,14 @@ export async function POST(req: NextRequest) {
 
     const liveUrl = deploy.url!
 
-    // 3 — Save deployment record to Supabase
-    if (projectId && userId) {
-      const sb = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      )
+    // 3 — Save deployment record only for a project owned by the authenticated user
+    if (projectId) {
+      const sb = getAdminClient()
+      const { data: ownedProject } = await sb.from('projects').select('id') .eq('id', projectId).eq('user_id', user.id).eq('user_id', user.id).maybeSingle()
+      if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
       await sb.from('deployments').insert({
         project_id: projectId,
-        user_id:    userId,
+        user_id:    user.id,
         url:        liveUrl,
         platform:   'cloudflare',
         slug,
