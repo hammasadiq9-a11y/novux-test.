@@ -42,3 +42,16 @@ export async function requireAdmin(req: NextRequest): Promise<User | null> {
   const adminId = process.env.ADMIN_USER_ID
   return user && adminId && user.id === adminId ? user : null
 }
+
+const rateBuckets = new Map<string, { count: number; reset: number }>()
+export function rateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now()
+  const current = rateBuckets.get(key)
+  if (!current || current.reset <= now) {
+    rateBuckets.set(key, { count: 1, reset: now + windowMs })
+    return true
+  }
+  if (current.count >= limit) return false
+  current.count += 1
+  return true
+}
