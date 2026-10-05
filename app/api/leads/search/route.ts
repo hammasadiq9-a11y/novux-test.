@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireUser } from '@/lib/server-auth'
+import { requireUser, rateLimit } from '@/lib/server-auth'
 
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
   const body = await req.json().catch(() => null)
   const query = typeof body?.query === 'string' ? body.query.trim().slice(0, 120) : ''
   const location = typeof body?.location === 'string' ? body.location.trim().slice(0, 120) : ''
