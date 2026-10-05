@@ -28,7 +28,7 @@ export default async function PreviewPage({ params }: { params: { token: string 
   return (
     <>
       {/* Powered by Novux bar */}
-      <div style={{ position: 'fixed', bottom: '1.25rem', left: '50%', transform: 'translateX(-50%)', zIndex: 9999, backgroundColor: 'rgba(10,10,10,0.92)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '99px', padding: '0.5rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', backdropFilter: 'blur(12px)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}>
+      <div style={{ position: 'fixed', bottom: '1.25rem', left: '50%', transform: 'translateX(-50%)', zIndex: 10, backgroundColor: 'rgba(10,10,10,0.92)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '99px', padding: '0.5rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', backdropFilter: 'blur(12px)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}>
         <span style={{ fontFamily: "'Syne', sans-serif", fontSize: '0.8rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#fff' }}>
           NOV<span style={{ color: '#C8FF00' }}>UX</span>
         </span>
@@ -42,8 +42,13 @@ export default async function PreviewPage({ params }: { params: { token: string 
         </a>
       </div>
 
-      {/* Full page site render */}
-      <div dangerouslySetInnerHTML={{ __html: project.html }} />
+      {/* Render generated HTML in an isolated sandbox so site scripts cannot access the Novux page. */}
+      <iframe
+        title={project.name}
+        srcDoc={project.html}
+        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+        style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 'none', zIndex: 1 }}
+      />
     </>
   )
 }
