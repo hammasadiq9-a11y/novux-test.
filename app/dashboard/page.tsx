@@ -563,11 +563,12 @@ export default function DashboardPage() {
   const [userName, setUserName] = useState('there')
   const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [userId, setUserId] = useState<string | null>(null)
 useEffect(() => {
   const init = async () => {
     const { data: { session } } = await supabase.auth.getSession()
     if (session?.user) {
-     
+      setUserId(session.user.id)
       const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', session.user.id).single()
       if (profile?.full_name) setUserName(profile.full_name.split(' ')[0])
       if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) setIsAdmin(true)
@@ -596,7 +597,8 @@ useEffect(() => {
   const deleteSite = async (id: string) => {
     setToDelete(null)
     setSites(p => p.filter(s => s.id !== id))
-    await supabase.from('projects').delete().eq('id', id).eq('user_id', session.user.id)
+    if (!userId) return
+    await supabase.from('projects').delete().eq('id', id).eq('user_id', userId)
   }
 
   const hour     = new Date().getHours()
