@@ -36,3 +36,9 @@ export function validateHtml(html: unknown, max = 600_000): html is string {
 export function validateText(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max
 }
+
+export async function requireAdmin(req: NextRequest): Promise<User | null> {
+  const user = await requireUser(req)
+  const adminId = process.env.ADMIN_USER_ID
+  return user && adminId && user.id === adminId ? user : null
+}
