@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, validateText } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, validateText, rateLimit } from '@/lib/server-auth'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!rateLimit(`deploy:${user.id}`, 5, 60_000)) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
     const { html, businessName, projectId } = await req.json()
 
     if (!validateHtml(html) || !validateText(businessName, 120)) {
