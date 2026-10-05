@@ -573,7 +573,7 @@ useEffect(() => {
       if (profile?.full_name) setUserName(profile.full_name.split(' ')[0])
       if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) setIsAdmin(true)
     }
-    const { data } = await supabase.from('projects').select('*').order('created_at', { ascending: false })
+    const { data } = await supabase.from('projects').select('id,name,template,created_at,html').order('created_at', { ascending: false })
     if (data) {
       setSites(data.map(p => ({
         id:        p.id,
@@ -606,7 +606,7 @@ useEffect(() => {
 
   const stats = [
     { label: 'Sites Built',    value: loading ? '—' : String(sites.length),                                                                                                        sub: 'Total generations' },
-    { label: 'This Month',     value: loading ? '—' : String(sites.filter(s => new Date(s.createdAt).getMonth() === new Date().getMonth()).length),                                sub: 'New this month'    },
+    { label: 'This Month',     value: loading ? '—' : String(sites.filter(s => { const d = new Date(s.createdAt); const n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear() }).length),                                sub: 'New this month'    },
     { label: 'Templates Used', value: loading ? '—' : String(new Set(sites.map(s => s.template)).size),                                                                           sub: 'Unique styles'     },
   ]
 
