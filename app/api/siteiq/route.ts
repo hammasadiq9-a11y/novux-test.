@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, rateLimit } from '@/lib/server-auth'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CheckStatus = 'pass' | 'warn' | 'fail'
