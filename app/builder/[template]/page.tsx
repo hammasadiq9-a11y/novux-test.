@@ -275,13 +275,8 @@ function DeployModal({ businessName, html, projectId, onClose }: {
       const { data: { session } } = await supabase.auth.getSession()
       const res  = await fetch('/api/deploy', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          html,
-          businessName,
-          projectId,
-          userId: session?.user?.id ?? null,
-        }),
+        headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+        body:    JSON.stringify({ html, businessName, projectId }),
       })
       const data = await res.json()
       if (!res.ok) { setErrMsg(data.error ?? 'Deployment failed'); setState('error'); return }
@@ -422,7 +417,8 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     setIsRevising(true)
     setChatLog(p => [...p, { from: 'user', text: msg }])
     try {
-      const res  = await fetch('/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentCode, revisionRequest: msg, history: revHistory }) })
+      const { data: { session } } = await supabase.auth.getSession()
+      const res  = await fetch('/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) }, body: JSON.stringify({ currentCode, revisionRequest: msg, history: revHistory }) })
       const data = await res.json()
       if (data.updatedCode) {
         setCurrentCode(data.updatedCode)
@@ -634,7 +630,7 @@ export default function BuilderPage() {
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) return
-      const res   = await fetch('/api/projects/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: businessName, city, template, html, state: currentState, userId: session.user.id, offering, targetCustomer, goal, brandFeel }) })
+      const res   = await fetch('/api/projects/save', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }) })
       const saved = await res.json()
       if (saved.project?.id)            setProjectId(saved.project.id)
       if (saved.project?.preview_token) setPreviewToken(saved.project.preview_token)
