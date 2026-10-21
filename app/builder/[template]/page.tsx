@@ -611,8 +611,13 @@ export default function BuilderPage() {
       },
       body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template }),
     })
-    const data = await res.json()
-    if (res.status === 403 && data.error === 'limit_reached') throw new Error(data.message)
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new Error(data.message || data.error || `Website generation failed (HTTP ${res.status}). Please try again.`)
+    }
+    if (typeof data.html !== 'string' || !data.html.trim()) {
+      throw new Error('The AI returned an empty website. Please generate again.')
+    }
     setReadyCount(p => p + 1)
     return { html: data.html, state: data.state }
   }
