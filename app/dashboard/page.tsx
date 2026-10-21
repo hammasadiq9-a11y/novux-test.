@@ -596,9 +596,24 @@ useEffect(() => {
 
   const deleteSite = async (id: string) => {
     setToDelete(null)
-    setSites(p => p.filter(s => s.id !== id))
-    if (!userId) return
-    await supabase.from('projects').delete().eq('id', id).eq('user_id', userId)
+    if (!userId) {
+      window.alert('You must be signed in to delete a project.')
+      return
+    }
+
+    const { error } = await supabase
+      .from('projects')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+
+    if (error) {
+      console.error('Project deletion failed:', error)
+      window.alert('Novux could not delete this project. Your project is still shown in the dashboard. Please try again.')
+      return
+    }
+
+    setSites(current => current.filter(site => site.id !== id))
   }
 
   const hour     = new Date().getHours()
