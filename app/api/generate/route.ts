@@ -477,37 +477,42 @@ This must be a completely unique design — not a template, not generic. Built s
 Every section must have its data-section attribute. Start with <!DOCTYPE html> and nothing else.`
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-     headers: {
-  'Content-Type':      'application/json',
-  'anthropic-version': '2023-06-01',
-  'anthropic-beta':    'prompt-caching-2024-07-31',
-  'x-api-key':         process.env.ANTHROPIC_API_KEY!,
-},
-body: JSON.stringify({
-  model:      'claude-sonnet-4-20250514',
-  max_tokens: 16000,
-  system: [
-    {
-      type: 'text',
-      text: systemPrompt,
-      cache_control: { type: 'ephemeral' },
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) {
+      console.error('GEMINI_API_KEY is not configured')
+      return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
     }
-  ],
-  messages: [{ role: 'user', content: userPrompt }],
-}),
-    })
+
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { maxOutputTokens: 16000, temperature: 0.7 },
+        }),
+      }
+    )
 
     if (!response.ok) {
-      const err = await response.json()
-      console.error('Anthropic error:', err)
-      return NextResponse.json({ error: 'Generation failed', detail: err }, { status: 500 })
+      console.error('Gemini generation error:', response.status, await response.text())
+      return NextResponse.json({ error: 'Generation failed' }, { status: 502 })
     }
 
-    const data  = await response.json()
-    const html  = data.content?.[0]?.text ?? ''
-    const clean = html.replace(/^```html\n?/, '').replace(/\n?```$/, '').trim()
+    const data = await response.json()
+    const html = data.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text ?? '')
+      .join('') ?? ''
+    const clean = html.replace(/^\`\`\`html\n?/, '').replace(/\n?\`\`\`$/, '').trim()
+
+    if (!clean) {
+      return NextResponse.json({ error: 'Gemini returned an empty response' }, { status: 502 })
+    }
 
     return NextResponse.json({ html: clean, state })
 
