@@ -102,10 +102,12 @@ export async function POST(req: NextRequest) {
 
     const liveUrl = deploy.url!
 
-    // 4 — Save deployment record
+    // 4 — Persist deployment metadata. A database failure must not hide a
+    // successful external deployment; return the live URL and a clear warning.
+    let persistenceWarning: string | undefined
     if (projectId) {
       const sb = getAdminClient()
-      await sb.from('deployments').insert({
+      const { error: deploymentRecordError } = await sb.from('deployments').insert({
         project_id: projectId,
         user_id:    user.id,
         url:        liveUrl,
@@ -113,11 +115,22 @@ export async function POST(req: NextRequest) {
         slug,
         deployed_at: new Date().toISOString(),
       })
-      // Also update the project record
-      await sb.from('projects').update({ deployed_url: liveUrl, slug }).eq('id', projectId).eq('user_id', user.id)
+      const { error: projectUpdateError } = await sb
+        .from('projects')
+        .update({ deployed_url: liveUrl, slug })
+        .eq('id', projectId)
+        .eq('user_id', user.id)
+
+      if (deploymentRecordError || projectUpdateError) {
+        console.error('Deployment succeeded but metadata persistence failed:', {
+          deploymentRecordError,
+          projectUpdateError,
+        })
+        persistenceWarning = 'The website is live, but Novux could not save all deployment details. Save the live URL.'
+      }
     }
 
-    return NextResponse.json({ url: liveUrl, slug })
+    return NextResponse.json({ url: liveUrl, slug, ...(persistenceWarning ? { warning: persistenceWarning } : {}) })
   } catch (err) {
     console.error('Deploy error:', err)
     const details = err instanceof Error ? err.message : String(err)
