@@ -517,8 +517,9 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
       .eq('id', user.id)
 
     if (usageError) {
+      // Preserve the generated website even if metering fails; never discard paid-for model output.
       console.error('Generation usage update failed:', usageError)
-      return NextResponse.json({ error: 'Website generated, but usage could not be recorded. Please retry later.' }, { status: 500 })
+      return NextResponse.json({ html: clean, state, usageWarning: 'Usage could not be recorded. Contact support if this repeats.' })
     }
 
     return NextResponse.json({ html: clean, state })
