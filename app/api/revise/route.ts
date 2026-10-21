@@ -78,7 +78,7 @@ RULES:
     const raw = data.candidates?.[0]?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
-    const updatedCode = raw.replace(/^\`\`\`html\n?/, '').replace(/\n?\`\`\`$/, '').trim()
+    const updatedCode = raw.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
     if (!validateHtml(updatedCode, MAX_HTML)) {
       return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
     }
