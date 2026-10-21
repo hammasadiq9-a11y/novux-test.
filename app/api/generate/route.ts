@@ -508,7 +508,7 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
     const html = data.candidates?.[0]?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
-    const clean = html.replace(/^\`\`\`html\n?/, '').replace(/\n?\`\`\`$/, '').trim()
+    const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
 
     if (!clean) {
       return NextResponse.json({ error: 'Gemini returned an empty response' }, { status: 502 })
