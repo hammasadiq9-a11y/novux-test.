@@ -120,7 +120,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url: liveUrl, slug })
   } catch (err) {
     console.error('Deploy error:', err)
-    return NextResponse.json({ error: 'Deployment failed' }, { status: 500 })
+    const details = err instanceof Error ? err.message : String(err)
+    return NextResponse.json(
+      {
+        error: 'Deployment failed',
+        ...(process.env.NODE_ENV !== 'production' ? { details } : {}),
+      },
+      { status: 500 },
+    )
   }
 }
 
