@@ -385,9 +385,9 @@ function DeployModal({ businessName, html, projectId, onClose }: {
 }
 
 // ─── Builder view ─────────────────────────────────────────────────────────────
-function BuilderView({ generatedCode, businessName, template, onReset, projectId, previewToken }: {
+function BuilderView({ generatedCode, businessName, template, onReset, projectId, previewToken, saveError }: {
   generatedCode: string; businessName: string; template: string
-  onReset: () => void; projectId: string | null; previewToken: string | null
+  onReset: () => void; projectId: string | null; previewToken: string | null; saveError: string
 }) {
   const wrapRef    = useRef<HTMLDivElement>(null)
   const iframeRef  = useRef<HTMLIFrameElement>(null)
@@ -591,6 +591,7 @@ export default function BuilderPage() {
   const [errorMessage,   setErrorMessage]   = useState('')
   const [projectId,      setProjectId]      = useState<string | null>(null)
   const [previewToken,   setPreviewToken]   = useState<string | null>(null)
+  const [saveError,      setSaveError]      = useState('')
 
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => { gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }) }, [])
@@ -626,22 +627,37 @@ export default function BuilderPage() {
   }
 
   const handlePick = async (html: string) => {
-    setGeneratedCode(html); setStep(9)
+    setGeneratedCode(html); setStep(9); setSaveError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.user) return
-      const res   = await fetch('/api/projects/save', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }) })
-      const saved = await res.json()
-      if (saved.project?.id)            setProjectId(saved.project.id)
-      if (saved.project?.preview_token) setPreviewToken(saved.project.preview_token)
-    } catch (err) { console.error('Save failed silently:', err) }
+      if (!session?.user) {
+        setSaveError('Your session is missing. Sign in again to save this project.')
+        return
+      }
+      const res = await fetch('/api/projects/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
+      })
+      const saved = await res.json().catch(() => ({}))
+      if (!res.ok || !saved.project?.id) {
+        console.error('Project save failed:', saved)
+        setSaveError(saved.details || saved.error || 'Project was generated but could not be saved.')
+        return
+      }
+      setProjectId(saved.project.id)
+      if (saved.project.preview_token) setPreviewToken(saved.project.preview_token)
+    } catch (err) {
+      console.error('Project save failed:', err)
+      setSaveError('Project was generated, but saving failed. Check your connection and try again.')
+    }
   }
 
   const handleReset = () => {
     setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
-  if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} /></>
+  if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
   if (step === 8 && variations.length === 2) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
