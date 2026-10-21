@@ -50,10 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'limit_reached', message: 'You have used all 3 free generations. Upgrade to Pro for unlimited.' }, { status: 403 })
   }
 
-  await supabaseAdmin
-    .from('profiles')
-    .update({ generations_used: (profile.generations_used ?? 0) + 1 })
-    .eq('id', user.id)
+  // Usage is recorded only after the AI returns a usable website.
   // ─────────────────────────────────────────────────────────────────────────────
 
   const state = {
@@ -510,8 +507,18 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
       .join('') ?? ''
     const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
 
-    if (!clean) {
-      return NextResponse.json({ error: 'Gemini returned an empty response' }, { status: 502 })
+    if (!clean || !/<html[\\s>]/i.test(clean) || !/<body[\\s>]/i.test(clean)) {
+      return NextResponse.json({ error: 'Gemini returned invalid or empty HTML' }, { status: 502 })
+    }
+
+    const { error: usageError } = await supabaseAdmin
+      .from('profiles')
+      .update({ generations_used: (profile.generations_used ?? 0) + 1 })
+      .eq('id', user.id)
+
+    if (usageError) {
+      console.error('Generation usage update failed:', usageError)
+      return NextResponse.json({ error: 'Website generated, but usage could not be recorded. Please retry later.' }, { status: 500 })
     }
 
     return NextResponse.json({ html: clean, state })
