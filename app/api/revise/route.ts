@@ -33,28 +33,51 @@ RULES:
   }
 
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'anthropic-version': '2023-06-01',
-        'x-api-key': process.env.ANTHROPIC_API_KEY!,
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 16000,
-        system: systemPrompt,
-        messages,
-      }),
-    })
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) {
+      console.error('GEMINI_API_KEY is not configured')
+      return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
+    }
+
+    const contents = history
+      .filter((item: { role?: string; content?: unknown }) =>
+        (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string'
+      )
+      .map((item: { role: string; content: string }) => ({
+        role: item.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: item.content.slice(0, 8000) }],
+      }))
+
+    contents.push({
+      role: 'user',
+      parts: [{ text: `Current HTML:\n\n${currentCode}\n\nRevision request:\n${revisionRequest}` }],
+    } as (typeof contents)[number])
+
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { maxOutputTokens: 16000, temperature: 0.5 },
+        }),
+      }
+    )
 
     if (!response.ok) {
-      console.error('Anthropic revise error:', response.status)
+      console.error('Gemini revise error:', response.status, await response.text())
       return NextResponse.json({ error: 'Revision provider failed' }, { status: 502 })
     }
 
     const data = await response.json()
-    const raw = data.content?.[0]?.text ?? ''
+    const raw = data.candidates?.[0]?.content?.parts
+      ?.map((part: { text?: string }) => part.text ?? '')
+      .join('') ?? ''
     const updatedCode = raw.replace(/^\`\`\`html\n?/, '').replace(/\n?\`\`\`$/, '').trim()
     if (!validateHtml(updatedCode, MAX_HTML)) {
       return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
