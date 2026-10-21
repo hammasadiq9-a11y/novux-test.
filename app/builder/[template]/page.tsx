@@ -279,7 +279,7 @@ function DeployModal({ businessName, html, projectId, onClose }: {
         body:    JSON.stringify({ html, businessName, projectId }),
       })
       const data = await res.json()
-      if (!res.ok) { setErrMsg(data.error ?? 'Deployment failed'); setState('error'); return }
+      if (!res.ok) { setErrMsg(data.details ? `${data.error ?? 'Deployment failed'}: ${data.details}` : (data.error ?? 'Deployment failed')); setState('error'); return }
       setLiveUrl(data.url)
       setState('success')
     } catch {
@@ -457,6 +457,11 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     <>
       <style>{FONTS}</style>
       <div ref={wrapRef} style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
+        {saveError && (
+          <div role="alert" style={{ padding: '0.75rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.08)', borderBottom: '1px solid rgba(255,77,77,0.25)', color: '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5 }}>
+            Project not saved: {saveError}. Your generated website is still open; copy or download the HTML so you keep a copy while we fix saving.
+          </div>
+        )}
         {/* Topbar */}
         <div style={{ height: '52px', flexShrink: 0, borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(5,5,5,0.96)', backdropFilter: 'blur(20px)', display: 'flex', alignItems: 'center', padding: '0 1.25rem', gap: '0.75rem', zIndex: 50 }}>
           <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.25rem', letterSpacing: '0.04em', flexShrink: 0 }}>NOV<span style={{ color: 'var(--accent)' }}>UX</span></span>
