@@ -33,7 +33,15 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     console.error('Save error:', error)
-    return NextResponse.json({ error: 'Failed to save project' }, { status: 500 })
+    return NextResponse.json(
+      {
+        error: 'Failed to save project',
+        ...(process.env.NODE_ENV !== 'production'
+          ? { details: error.message, code: error.code, hint: error.hint }
+          : {}),
+      },
+      { status: 500 },
+    )
   }
 
   return NextResponse.json({ project: data })
