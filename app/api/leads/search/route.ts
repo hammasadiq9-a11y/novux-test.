@@ -1,28 +1,103 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireUser, rateLimit } from '@/lib/server-auth'
 
+type GoogleReview = {
+  authorAttribution?: { displayName?: string }
+  rating?: number
+  text?: { text?: string }
+  publishTime?: string
+}
+
+type GooglePlace = {
+  id?: string
+  displayName?: { text?: string }
+  primaryType?: string
+  types?: string[]
+  formattedAddress?: string
+  nationalPhoneNumber?: string
+  websiteUri?: string
+  rating?: number
+  userRatingCount?: number
+  reviews?: GoogleReview[]
+}
+
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
+  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) {
+    return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
+  }
+
   const body = await req.json().catch(() => null)
   const query = typeof body?.query === 'string' ? body.query.trim().slice(0, 120) : ''
   const location = typeof body?.location === 'string' ? body.location.trim().slice(0, 120) : ''
-  if (!query || !location) return NextResponse.json({ error: 'query and location are required' }, { status: 400 })
+  if (!query || !location) {
+    return NextResponse.json({ error: 'query and location are required' }, { status: 400 })
+  }
 
   const key = process.env.GOOGLE_PLACES_API_KEY
   if (!key) return NextResponse.json({ error: 'Lead search is not configured' }, { status: 503 })
 
   try {
-    const params = new URLSearchParams({ textQuery: `${query} in ${location}`, pageSize: '10' })
     const res = await fetch(`https://places.googleapis.com/v1/places:searchText?key=${encodeURIComponent(key)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.websiteUri,places.nationalPhoneNumber,places.rating,places.userRatingCount' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-FieldMask': [
+          'places.id',
+          'places.displayName',
+          'places.primaryType',
+          'places.types',
+          'places.formattedAddress',
+          'places.websiteUri',
+          'places.nationalPhoneNumber',
+          'places.rating',
+          'places.userRatingCount',
+          'places.reviews.authorAttribution.displayName',
+          'places.reviews.rating',
+          'places.reviews.text',
+          'places.reviews.publishTime',
+        ].join(','),
+      },
       body: JSON.stringify({ textQuery: `${query} in ${location}`, pageSize: 10 }),
     })
-    if (!res.ok) { console.error('Places error:', res.status); return NextResponse.json({ error: 'Lead search provider failed' }, { status: 502 }) }
+
+    if (!res.ok) {
+      console.error('Places error:', res.status)
+      return NextResponse.json({ error: 'Lead search provider failed' }, { status: 502 })
+    }
+
     const data = await res.json()
-    return NextResponse.json({ leads: data.places ?? [] })
+    const places: GooglePlace[] = Array.isArray(data.places) ? data.places : []
+    const leads = places
+      .filter(place => place.id && place.displayName?.text)
+      .map(place => {
+        const placeId = place.id as string
+        const reviews = (place.reviews ?? []).map(review => ({
+          author: review.authorAttribution?.displayName ?? 'Google user',
+          rating: typeof review.rating === 'number' ? review.rating : 0,
+          text: review.text?.text ?? '',
+          time: review.publishTime ? Math.floor(Date.parse(review.publishTime) / 1000) : 0,
+        })).filter(review => review.text)
+
+        return {
+          id: placeId,
+          place_id: placeId,
+          business_name: place.displayName?.text ?? 'Unnamed business',
+          category: place.primaryType ?? place.types?.[0] ?? 'business',
+          address: place.formattedAddress ?? '',
+          city: location,
+          phone: place.nationalPhoneNumber ?? '',
+          rating: typeof place.rating === 'number' ? place.rating : null,
+          review_count: typeof place.userRatingCount === 'number' ? place.userRatingCount : null,
+          google_maps_url: `https://www.google.com/maps/search/?api=1&query_place_id=${encodeURIComponent(placeId)}`,
+          has_website: Boolean(place.websiteUri),
+          lead_status: 'new',
+          reviews,
+        }
+      })
+
+    return NextResponse.json({ leads })
   } catch (err) {
     console.error('Lead search error:', err)
     return NextResponse.json({ error: 'Lead search failed' }, { status: 500 })
