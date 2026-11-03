@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null)
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+  }
+
   const {
     businessName,
     offering,
@@ -11,9 +16,9 @@ export async function POST(req: NextRequest) {
     businessDescription,
     city,
     reviews,
-  } = await req.json()
+  } = body
 
-  if (!businessName) {
+  if (typeof businessName !== 'string' || !businessName.trim() || businessName.length > 120) {
     return NextResponse.json({ error: 'businessName is required' }, { status: 400 })
   }
 
@@ -44,6 +49,10 @@ export async function POST(req: NextRequest) {
 
   if (!profile) {
     return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+  }
+
+  if (profile.plan === 'banned') {
+    return NextResponse.json({ error: 'This account is not allowed to generate websites.' }, { status: 403 })
   }
 
   if (profile.plan === 'free' && (profile.generations_used ?? 0) >= 3) {
@@ -507,7 +516,7 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
       .join('') ?? ''
     const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
 
-    if (!clean || !/<html[\\s>]/i.test(clean) || !/<body[\\s>]/i.test(clean)) {
+    if (!clean || !/<html[\s>]/i.test(clean) || !/<body[\s>]/i.test(clean)) {
       return NextResponse.json({ error: 'Gemini returned invalid or empty HTML' }, { status: 502 })
     }
 
