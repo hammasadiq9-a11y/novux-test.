@@ -268,6 +268,7 @@ export default function LeadFinderPage() {
   const [searched,     setSearched]     = useState(false)
   const [error,        setError]        = useState('')
   const [savedIds,     setSavedIds]     = useState<Set<string>>(new Set())
+  const [savedLeadRecords, setSavedLeadRecords] = useState<Record<string, { id: string; lead_status: string }>>({})
 
   useEffect(() => {
     gsap.fromTo(navRef.current,  { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' })
@@ -278,6 +279,27 @@ export default function LeadFinderPage() {
     if (!resultRef.current || !searched) return
     gsap.fromTo(resultRef.current, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' })
   }, [leads, searched])
+
+  useEffect(() => {
+    let active = true
+    const loadSavedLeads = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) return
+      const { data, error } = await supabase
+        .from('leads')
+        .select('id, place_id, lead_status')
+        .eq('user_id', session.user.id)
+      if (!active || error || !data) return
+      const records: Record<string, { id: string; lead_status: string }> = {}
+      for (const row of data) {
+        records[row.place_id] = { id: row.id, lead_status: row.lead_status ?? 'new' }
+      }
+      setSavedLeadRecords(records)
+      setSavedIds(new Set(Object.keys(records)))
+    }
+    loadSavedLeads()
+    return () => { active = false }
+  }, [])
 
   const handleSearch = async () => {
     if (!businessType.trim() || !city.trim()) return
@@ -305,7 +327,10 @@ export default function LeadFinderPage() {
         setError(data.error ?? 'Search failed.')
         return
       }
-      setLeads(Array.isArray(data.leads) ? data.leads : [])
+      setLeads(Array.isArray(data.leads) ? data.leads.map((lead: Lead) => {
+        const saved = savedLeadRecords[lead.place_id]
+        return saved ? { ...lead, id: saved.id, lead_status: saved.lead_status, saved: true } : lead
+      }) : [])
       setSearched(true)
     } catch {
       setError('Request failed. Check your connection.')
@@ -317,7 +342,8 @@ export default function LeadFinderPage() {
   const handleSave = async (lead: Lead) => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session?.user) return
-    const { error } = await supabase.from('leads').insert({
+    if (savedIds.has(lead.place_id)) return
+    const { data, error } = await supabase.from('leads').insert({
       user_id:         session.user.id,
       place_id:        lead.place_id,
       business_name:   lead.business_name,
@@ -330,9 +356,14 @@ export default function LeadFinderPage() {
       google_maps_url: lead.google_maps_url,
       has_website:     lead.has_website,
       lead_status:     'new',
-      reviews:         lead.reviews,     // stored as JSONB in Supabase
-    })
-    if (!error) setSavedIds(prev => new Set(prev).add(lead.place_id))
+      reviews:         lead.reviews,
+    }).select('id').single()
+    if (!error && data) {
+      const record = { id: data.id, lead_status: 'new' }
+      setSavedIds(prev => new Set(prev).add(lead.place_id))
+      setSavedLeadRecords(prev => ({ ...prev, [lead.place_id]: record }))
+      setLeads(prev => prev.map(item => item.place_id === lead.place_id ? { ...item, ...record, saved: true } : item))
+    }
   }
 
   const handleSendToBuilder = (lead: Lead) => {
