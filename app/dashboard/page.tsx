@@ -335,9 +335,18 @@ function SiteIQPanel({ site }: { site: Site }) {
     setRunning(true)
     setError('')
     try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) {
+        setError('Your session has expired. Please sign in again.')
+        return
+      }
+
       const res  = await fetch('/api/siteiq', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
         body:    JSON.stringify({ html: site.html, projectId: site.id }),
       })
       const data = await res.json()
