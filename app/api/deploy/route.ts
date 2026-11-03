@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, validateText, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, rateLimit } from '@/lib/server-auth'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -14,7 +14,7 @@ function cfHeaders() {
   }
 }
 
-// Slugify a business name into a valid Cloudflare project name
+// Normalize a saved project name for use in a Cloudflare project name
 function toSlug(name: string): string {
   return name
     .toLowerCase()
