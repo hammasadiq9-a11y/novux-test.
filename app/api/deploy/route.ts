@@ -67,8 +67,21 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const sb = getAdminClient()
+    const { data: profile, error: profileError } = await sb
+      .from('profiles')
+      .select('plan')
+      .eq('id', user.id)
+      .maybeSingle()
+    if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
+    if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+    if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to deploy websites.' }, { status: 403 })
     if (!rateLimit(`deploy:${user.id}`, 5, 60_000)) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
-    const { html, projectId } = await req.json()
+    const body = await req.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+    }
+    const { html, projectId } = body
 
     if (!validateHtml(html) || typeof projectId !== 'string' || !projectId.trim()) {
       return NextResponse.json({ error: 'A valid projectId and html are required' }, { status: 400 })
@@ -81,7 +94,6 @@ export async function POST(req: NextRequest) {
     // 1 — Load and authorize the project before spending Cloudflare resources.
     // The deployment destination is derived from trusted database data, never
     // from a business name supplied by the browser.
-    const sb = getAdminClient()
     const { data: ownedProject, error: projectLookupError } = await sb
       .from('projects')
       .select('id, name')
