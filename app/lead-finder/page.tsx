@@ -286,10 +286,26 @@ export default function LeadFinderPage() {
     setSearched(false)
 
     try {
-      const res  = await fetch(`/api/leads/search?type=${encodeURIComponent(businessType)}&city=${encodeURIComponent(city)}`)
-      const data = await res.json()
-      if (!res.ok) { setError(data.error ?? 'Search failed.'); return }
-      setLeads(data.leads ?? [])
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) {
+        setError('Please sign in again before searching for leads.')
+        return
+      }
+
+      const res = await fetch('/api/leads/search', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ query: businessType, location: city }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.error ?? 'Search failed.')
+        return
+      }
+      setLeads(Array.isArray(data.leads) ? data.leads : [])
       setSearched(true)
     } catch {
       setError('Request failed. Check your connection.')
