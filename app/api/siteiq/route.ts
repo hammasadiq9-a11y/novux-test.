@@ -432,6 +432,15 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const sb = getAdminClient()
+    const { data: profile, error: profileError } = await sb
+      .from('profiles')
+      .select('plan')
+      .eq('id', user.id)
+      .maybeSingle()
+    if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
+    if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+    if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to use SiteIQ.' }, { status: 403 })
     if (!rateLimit(`siteiq:${user.id}`, 10, 60_000)) {
       return NextResponse.json({ error: 'Too many SiteIQ requests. Try again shortly.' }, { status: 429 })
     }
@@ -452,7 +461,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
     }
 
-    const sb = getAdminClient()
     const { data: ownedProject, error: ownershipError } = await sb
       .from('projects')
       .select('id')
