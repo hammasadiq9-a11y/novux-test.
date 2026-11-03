@@ -92,12 +92,8 @@ export default function OnboardingPage() {
   const handleFinish = async () => {
     setSaving(true)
     const { data: { session } } = await supabase.auth.getSession()
-    if (session?.user) {
-      await supabase
-        .from('profiles')
-        .update({ plan: 'free' })
-        .eq('id', session.user.id)
-    }
+    // Do not modify subscription data during onboarding.
+    // Existing plan assignments must remain unchanged.
     router.push('/dashboard')
   }
 
