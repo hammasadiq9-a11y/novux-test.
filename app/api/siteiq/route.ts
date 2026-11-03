@@ -430,11 +430,41 @@ function buildConversion(p: ReturnType<typeof parseHTML>): Category {
 // ─── Route ────────────────────────────────────────────────────────────────────
 export async function POST(req: NextRequest) {
   try {
-    const { html, projectId } = await req.json()
-
-    if (!html || typeof html !== 'string') {
-      return NextResponse.json({ error: 'html is required' }, { status: 400 })
+    const user = await requireUser(req)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!rateLimit(`siteiq:${user.id}`, 10, 60_000)) {
+      return NextResponse.json({ error: 'Too many SiteIQ requests. Try again shortly.' }, { status: 429 })
     }
+
+    const contentLength = Number(req.headers.get('content-length') ?? 0)
+    if (contentLength > 650_000) {
+      return NextResponse.json({ error: 'Request is too large' }, { status: 413 })
+    }
+
+    const body = await req.json().catch(() => null)
+    const html = body?.html
+    const projectId = body?.projectId
+
+    if (!validateHtml(html)) {
+      return NextResponse.json({ error: 'A valid HTML document is required (maximum 600 KB)' }, { status: 400 })
+    }
+    if (typeof projectId !== 'string' || !projectId.trim()) {
+      return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
+    }
+
+    const sb = getAdminClient()
+    const { data: ownedProject, error: ownershipError } = await sb
+      .from('projects')
+      .select('id')
+      .eq('id', projectId)
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (ownershipError) {
+      console.error('SiteIQ project ownership lookup failed:', ownershipError)
+      return NextResponse.json({ error: 'Could not verify project ownership' }, { status: 500 })
+    }
+    if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
 
     const parsed     = parseHTML(html)
     const categories = [
@@ -463,15 +493,17 @@ export async function POST(req: NextRequest) {
       generated: new Date().toISOString(),
     }
 
-    // Optionally save to Supabase if projectId provided
-    if (projectId) {
-      const sb = getAdminClient()
-      await sb.from('siteiq_reports').upsert({
-        project_id: projectId,
-        overall,
-        categories: JSON.stringify(categories),
-        created_at: new Date().toISOString(),
-      }, { onConflict: 'project_id' })
+    // Persist only after verifying that the signed-in user owns the project.
+    const { error: saveError } = await sb.from('siteiq_reports').upsert({
+      project_id: projectId,
+      overall,
+      categories: JSON.stringify(categories),
+      created_at: new Date().toISOString(),
+    }, { onConflict: 'project_id' })
+
+    if (saveError) {
+      console.error('SiteIQ report save failed:', saveError)
+      return NextResponse.json({ error: 'Analysis completed, but the report could not be saved' }, { status: 500 })
     }
 
     return NextResponse.json(result)
