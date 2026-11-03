@@ -585,6 +585,7 @@ export default function BuilderPage() {
   const [businessName,   setBusinessName]   = useState(searchParams.get('business_name') ?? '')
   const [offering,       setOffering]       = useState('')
   const [city,           setCity]           = useState(searchParams.get('city') ?? '')
+  const reviews = (searchParams.get('reviews') ?? '').slice(0, 12000)
   const [targetCustomer, setTargetCustomer] = useState('')
   const [goal,           setGoal]           = useState('')
   const [brandFeel,      setBrandFeel]      = useState('')
@@ -609,7 +610,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, reviews }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
