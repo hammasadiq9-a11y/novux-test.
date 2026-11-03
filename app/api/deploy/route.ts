@@ -68,25 +68,36 @@ export async function POST(req: NextRequest) {
     const user = await requireUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     if (!rateLimit(`deploy:${user.id}`, 5, 60_000)) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
-    const { html, businessName, projectId } = await req.json()
+    const { html, projectId } = await req.json()
 
-    if (!validateHtml(html) || !validateText(businessName, 120)) {
-      return NextResponse.json({ error: 'html and businessName are required' }, { status: 400 })
+    if (!validateHtml(html) || typeof projectId !== 'string' || !projectId.trim()) {
+      return NextResponse.json({ error: 'A valid projectId and html are required' }, { status: 400 })
     }
 
     if (!CF_ACCOUNT || !CF_TOKEN) {
       return NextResponse.json({ error: 'Cloudflare credentials not configured' }, { status: 500 })
     }
 
-    const slug = toSlug(businessName)
-    if (!slug) return NextResponse.json({ error: 'Invalid business name' }, { status: 400 })
+    // 1 — Load and authorize the project before spending Cloudflare resources.
+    // The deployment destination is derived from trusted database data, never
+    // from a business name supplied by the browser.
+    const sb = getAdminClient()
+    const { data: ownedProject, error: projectLookupError } = await sb
+      .from('projects')
+      .select('id, name')
+      .eq('id', projectId)
+      .eq('user_id', user.id)
+      .maybeSingle()
 
-    // 1 — Authorize the project before spending Cloudflare resources
-    if (projectId) {
-      const sb = getAdminClient()
-      const { data: ownedProject } = await sb.from('projects').select('id').eq('id', projectId).eq('user_id', user.id).maybeSingle()
-      if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    if (projectLookupError) {
+      console.error('Project authorization lookup failed:', projectLookupError)
+      return NextResponse.json({ error: 'Could not verify project ownership' }, { status: 500 })
     }
+    if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+
+    const nameSlug = toSlug(ownedProject.name || '').slice(0, 40) || 'novux-site'
+    const projectSuffix = ownedProject.id.replace(/-/g, '').slice(0, 12)
+    const slug = `${nameSlug}-${projectSuffix}`
 
     // 2 — Ensure the CF Pages project exists
     const project = await ensureProject(slug)
@@ -105,8 +116,7 @@ export async function POST(req: NextRequest) {
     // 4 — Persist deployment metadata. A database failure must not hide a
     // successful external deployment; return the live URL and a clear warning.
     let persistenceWarning: string | undefined
-    if (projectId) {
-      const sb = getAdminClient()
+    {
       const { error: deploymentRecordError } = await sb.from('deployments').insert({
         project_id: projectId,
         user_id:    user.id,
