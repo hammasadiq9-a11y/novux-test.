@@ -68,6 +68,7 @@ interface Site {
   createdAt: string
   color:     string
   html:      string
+  deployedUrl: string | null
 }
 
 type CheckStatus = 'pass' | 'warn' | 'fail'
@@ -265,7 +266,7 @@ function SiteCard({ site, index, onDelete }: { site: Site; index: number; onDele
           <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', color: 'var(--muted)' }}>
             {site.template} · {new Date(site.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
           </span>
-          <Label style={{ color: site.color, backgroundColor: `${site.color}18`, border: `1px solid ${site.color}28`, borderRadius: '4px', padding: '0.15rem 0.5rem' }}>LIVE</Label>
+          <Label style={{ color: site.deployedUrl ? 'var(--success)' : 'var(--muted)', backgroundColor: site.deployedUrl ? 'rgba(74,222,128,0.08)' : 'rgba(255,255,255,0.04)', border: `1px solid ${site.deployedUrl ? 'rgba(74,222,128,0.2)' : 'var(--border)'}`, borderRadius: '4px', padding: '0.15rem 0.5rem' }}>{site.deployedUrl ? 'LIVE' : 'DRAFT'}</Label>
         </div>
       </div>
     </div>
@@ -582,7 +583,7 @@ useEffect(() => {
       if (profile?.full_name) setUserName(profile.full_name.split(' ')[0])
       if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) setIsAdmin(true)
     }
-    const { data } = await supabase.from('projects').select('id,name,template,created_at,html').order('created_at', { ascending: false })
+    const { data } = await supabase.from('projects').select('id,name,template,created_at,html,deployed_url').order('created_at', { ascending: false })
     if (data) {
       setSites(data.map(p => ({
         id:        p.id,
@@ -591,6 +592,7 @@ useEffect(() => {
         createdAt: p.created_at,
         color:     templateColor(p.template),
         html:      p.html ?? '',
+        deployedUrl: p.deployed_url ?? null,
       })))
     }
     setLoading(false)
