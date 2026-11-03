@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireUser, validateHtml, validateText, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, validateText, rateLimit } from '@/lib/server-auth'
 
 const MAX_HTML = 600_000
 const MAX_REQUEST = 2_000
@@ -7,6 +7,14 @@ const MAX_REQUEST = 2_000
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { data: profile, error: profileError } = await getAdminClient()
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .maybeSingle()
+  if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
+  if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+  if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
   if (!rateLimit(`revise:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
 
   const body = await req.json().catch(() => null)
