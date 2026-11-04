@@ -118,7 +118,7 @@ function parseHTML(html: string) {
 
   return {
     metaTitle, metaDesc, metaOgTitle, metaOgDesc, metaOgImage, metaTwitterCard,
-    metaViewport, metaThemeColor, canonical, schemaLD, favicon,
+    metaViewport, metaThemeColor, responsiveRules, canonical, schemaLD, favicon,
     h1s, h2s, h3s,
     imgTotal, imgWithAlt, imgMissingAlt, imgLazy, imgWebP,
     linksTotal, linksNoText,
