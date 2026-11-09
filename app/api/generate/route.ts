@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       if (!review || typeof review !== 'object' || Array.isArray(review)) return true
       const item = review as { author?: unknown; rating?: unknown; text?: unknown }
       return !validateText(item.author, 80) ||
-        !Number.isInteger(item.rating) || (item.rating as number) < 1 || (item.rating as number) > 5 ||
+        typeof item.rating !== 'number' || !Number.isFinite(item.rating) || item.rating < 1 || item.rating > 5 ||
         !validateText(item.text, 1_000)
     })
   )) {
