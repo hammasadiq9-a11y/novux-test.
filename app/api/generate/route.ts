@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, rateLimitAsync, validateText, validateHtml } from '@/lib/server-auth'
+import {getAdminClient, requireUser, rateLimitAsync, validateText, validateHtml, readJsonBody } from '@/lib/server-auth'
 
 const MAX_BODY_BYTES = 40_000
 const MAX_REVIEWS = 10
 
 export async function POST(req: NextRequest) {
-  const rawBody = await req.text()
-  if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'Request body is too large' }, { status: 413 })
+  const parsedBody = await readJsonBody(req, MAX_BODY_BYTES)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   }
-
-  const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+  const body = parsedBody.value as Record<string, any>
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
