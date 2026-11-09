@@ -65,6 +65,9 @@ export async function POST(req: NextRequest) {
   if (profile.plan === 'banned') {
     return NextResponse.json({ error: 'This account is not allowed to generate websites.' }, { status: 403 })
   }
+  if (!['free', 'pro', 'agency'].includes(profile.plan ?? 'free')) {
+    return NextResponse.json({ error: 'This account does not have an active generation plan.' }, { status: 403 })
+  }
 
   if (!(await rateLimitAsync('generate:' + user.id, 5, 60_000))) {
     return NextResponse.json({ error: 'Too many generation requests. Please wait before trying again.' }, { status: 429 })
