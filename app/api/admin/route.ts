@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import {requireAdmin, getAdminClient, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { requireAdmin, getAdminClient, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req)
@@ -30,8 +30,8 @@ export async function PATCH(req: NextRequest) {
   if (!parsedBody.ok) {
     return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   }
-  const body = parsedBody.value as Record<string, any>
-  if (typeof body?.userId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.userId) || !['free','pro','agency','banned'].includes(body.plan)) {
+  const body = parsedBody.value as Record<string, unknown>
+  if (typeof body?.userId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.userId) || typeof body.plan !== 'string' || !['free','pro','agency','banned'].includes(body.plan)) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
   const { error } = await getAdminClient().from('profiles').update({ plan: body.plan }).eq('id', body.userId)
