@@ -29,6 +29,7 @@ async function ensureProject(slug: string): Promise<{ ok: boolean; error?: strin
   // Check if project already exists
   const check = await fetch(`${CF_BASE}/pages/projects/${slug}`, {
     headers: cfHeaders(),
+    signal: AbortSignal.timeout(20_000),
   })
 
   if (check.ok) return { ok: true } // already exists
@@ -41,6 +42,7 @@ async function ensureProject(slug: string): Promise<{ ok: boolean; error?: strin
       name:              slug,
       production_branch: 'main',
     }),
+    signal: AbortSignal.timeout(20_000),
   })
 
   if (!create.ok) {
@@ -87,7 +89,7 @@ export async function POST(req: NextRequest) {
     }
     const { html, projectId } = body
 
-    if (!validateHtml(html) || typeof projectId !== 'string' || !projectId.trim()) {
+    if (!validateHtml(html) || typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
       return NextResponse.json({ error: 'A valid projectId and html are required' }, { status: 400 })
     }
 
@@ -189,6 +191,7 @@ async function deployDirect(slug: string, html: string): Promise<{ ok: boolean; 
         method:  'POST',
         headers: { 'Authorization': `Bearer ${CF_TOKEN}` },
         body:    form,
+        signal: AbortSignal.timeout(45_000),
       },
     )
 
