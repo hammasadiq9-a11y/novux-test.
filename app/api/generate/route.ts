@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, rateLimitAsync, validateText } from '@/lib/server-auth'
+import { getAdminClient, requireUser, rateLimitAsync, validateText, validateHtml } from '@/lib/server-auth'
 
 const MAX_BODY_BYTES = 40_000
 const MAX_REVIEWS = 10
