@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import {getAdminClient, requireUser, validateHtml, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     if (!parsedBody.ok) {
       return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
     }
-    const body = parsedBody.value as Record<string, any>
+    const body = parsedBody.value as Record<string, unknown>
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
