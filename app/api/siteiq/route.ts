@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, rateLimitAsync } from '@/lib/server-auth'
+import {getAdminClient, requireUser, validateHtml, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CheckStatus = 'pass' | 'warn' | 'fail'
@@ -445,11 +445,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Too many SiteIQ requests. Try again shortly.' }, { status: 429 })
     }
 
-    const rawBody = await req.text()
-    if (new TextEncoder().encode(rawBody).byteLength > 650_000) {
-      return NextResponse.json({ error: 'Request is too large' }, { status: 413 })
+    const parsedBody = await readJsonBody(req, 650_000)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: parsedBody.status === 413 ? 'Request is too large' : 'Invalid request body' }, { status: parsedBody.status })
     }
-    const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+    const body = parsedBody.value as Record<string, any>
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
