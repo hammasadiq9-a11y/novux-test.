@@ -13,8 +13,9 @@ export function getAdminClient() {
 
 export async function requireUser(req: NextRequest): Promise<User | null> {
   const header = req.headers.get('authorization') ?? ''
-  if (!header.startsWith('Bearer ')) return null
-  const token = header.slice(7).trim()
+  const match = header.match(/^Bearer\s+(.+)$/i)
+  const token = match?.[1]?.trim()
+  if (!token) return null
   if (!token) return null
   const { data, error } = await admin.auth.getUser(token)
   if (error || !data.user) return null
@@ -43,15 +44,25 @@ export async function requireAdmin(req: NextRequest): Promise<User | null> {
   return user && adminId && user.id === adminId ? user : null
 }
 
-const rateBuckets = new Map<string, { count: number; reset: number }>()
-export function rateLimit(key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now()
-  const current = rateBuckets.get(key)
-  if (!current || current.reset <= now) {
-    rateBuckets.set(key, { count: 1, reset: now + windowMs })
-    return true
+/**
+ * Distributed rate limiting backed by Postgres. Fails closed if the migration
+ * has not been applied or the database cannot enforce the limit.
+ */
+export async function rateLimitAsync(key: string, limit: number, windowMs: number): Promise<boolean> {
+  if (!key || !Number.isInteger(limit) || limit < 1 || !Number.isFinite(windowMs) || windowMs < 1000) {
+    return false
   }
-  if (current.count >= limit) return false
-  current.count += 1
-  return true
+
+  const { data, error } = await admin.rpc('consume_api_rate_limit', {
+    p_key: key,
+    p_limit: limit,
+    p_window_seconds: Math.ceil(windowMs / 1000),
+  })
+
+  if (error) {
+    console.error('Distributed rate-limit check failed:', error.message)
+    return false
+  }
+
+  return data === true
 }
