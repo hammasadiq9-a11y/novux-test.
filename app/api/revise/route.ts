@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync } from '@/lib/server-auth'
+import {getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const MAX_HTML = 600_000
 const MAX_REQUEST = 2_000
@@ -17,11 +17,11 @@ export async function POST(req: NextRequest) {
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
   if (!(await rateLimitAsync(`revise:${user.id}`, 10, 60_000))) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
 
-  const rawBody = await req.text()
-  if (new TextEncoder().encode(rawBody).byteLength > 650_000) {
-    return NextResponse.json({ error: 'Request body is too large' }, { status: 413 })
+  const parsedBody = await readJsonBody(req, 650_000)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   }
-  const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+  const body = parsedBody.value as Record<string, any>
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
