@@ -540,6 +540,7 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
 
     if (!response.ok) {
       console.error('Gemini generation error:', response.status, await response.text())
+      await releaseReservation()
       return NextResponse.json({ error: 'Generation failed' }, { status: 502 })
     }
 
