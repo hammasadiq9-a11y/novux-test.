@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, rateLimitAsync } from '@/lib/server-auth'
+import {getAdminClient, requireUser, validateHtml, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -79,11 +79,11 @@ export async function POST(req: NextRequest) {
     if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
     if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to deploy websites.' }, { status: 403 })
     if (!(await rateLimitAsync(`deploy:${user.id}`, 5, 60_000))) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
-    const rawBody = await req.text()
-    if (new TextEncoder().encode(rawBody).byteLength > 650_000) {
-      return NextResponse.json({ error: 'Request body is too large' }, { status: 413 })
+    const parsedBody = await readJsonBody(req, 650_000)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
     }
-    const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+    const body = parsedBody.value as Record<string, any>
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
