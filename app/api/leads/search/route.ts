@@ -54,10 +54,11 @@ export async function POST(req: NextRequest) {
   if (!key) return NextResponse.json({ error: 'Lead search is not configured' }, { status: 503 })
 
   try {
-    const res = await fetch(`https://places.googleapis.com/v1/places:searchText?key=${encodeURIComponent(key)}`, {
+    const res = await fetch(`https://places.googleapis.com/v1/places:searchText`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
         'X-Goog-FieldMask': [
           'places.id',
           'places.displayName',
