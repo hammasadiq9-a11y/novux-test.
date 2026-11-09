@@ -380,9 +380,25 @@ export default function LeadFinderPage() {
   }
 
   const handleStatusChange = async (lead: Lead, status: string) => {
-    setLeads(prev => prev.map(l => l.place_id === lead.place_id ? { ...l, lead_status: status } : l))
     if (!lead.id) return
-    await supabase.from('leads').update({ lead_status: status }).eq('id', lead.id)
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.user) {
+      setError('Please sign in again before updating a saved lead.')
+      return
+    }
+
+    const previousStatus = lead.lead_status
+    setLeads(prev => prev.map(l => l.place_id === lead.place_id ? { ...l, lead_status: status } : l))
+    const { error: updateError } = await supabase
+      .from('leads')
+      .update({ lead_status: status })
+      .eq('id', lead.id)
+      .eq('user_id', session.user.id)
+
+    if (updateError) {
+      setLeads(prev => prev.map(l => l.place_id === lead.place_id ? { ...l, lead_status: previousStatus } : l))
+      setError('Could not update this saved lead. Please try again.')
+    }
   }
 
   const exportCSV = () => {
