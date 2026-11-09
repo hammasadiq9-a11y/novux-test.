@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAdmin, getAdminClient, rateLimitAsync } from '@/lib/server-auth'
+import {requireAdmin, getAdminClient, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin(req)
@@ -26,11 +26,11 @@ export async function PATCH(req: NextRequest) {
   if (!(await rateLimitAsync('admin-write:' + admin.id, 20, 60_000))) {
     return NextResponse.json({ error: 'Too many admin requests' }, { status: 429 })
   }
-  const rawBody = await req.text()
-  if (new TextEncoder().encode(rawBody).byteLength > 4_000) {
-    return NextResponse.json({ error: 'Request body is too large' }, { status: 413 })
+  const parsedBody = await readJsonBody(req, 4_000)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   }
-  const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+  const body = parsedBody.value as Record<string, any>
   if (typeof body?.userId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.userId) || !['free','pro','agency','banned'].includes(body.plan)) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
