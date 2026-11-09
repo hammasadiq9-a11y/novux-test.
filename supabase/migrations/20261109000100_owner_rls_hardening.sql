@@ -19,7 +19,7 @@ create policy novux_owner_access on public.profiles
   as permissive for select to authenticated
   using (id = (select auth.uid()));
 
-revoke update, insert, delete on public.profiles from anon, authenticated;
+revoke all on public.profiles from public, anon, authenticated;
 grant select on public.profiles to authenticated;
 
 -- Projects: each signed-in user can only access rows they own.
@@ -35,7 +35,8 @@ create policy novux_owner_access on public.projects
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
-grant select, insert, update, delete on public.projects to authenticated;
+revoke all on public.projects from public, anon, authenticated;
+grant select, delete on public.projects to authenticated;
 
 -- Saved leads: users can only read or modify their own saved leads.
 drop policy if exists novux_owner_guard on public.leads;
@@ -50,6 +51,7 @@ create policy novux_owner_access on public.leads
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
+revoke all on public.leads from public, anon, authenticated;
 grant select, insert, update, delete on public.leads to authenticated;
 
 -- Deployment records are visible only to their owner.
@@ -64,6 +66,7 @@ create policy novux_owner_access on public.deployments
   as permissive for select to authenticated
   using (user_id = (select auth.uid()));
 
+revoke all on public.deployments from public, anon, authenticated;
 grant select on public.deployments to authenticated;
 
 -- SiteIQ reports inherit ownership from their parent project.
@@ -96,6 +99,7 @@ create policy novux_owner_access on public.siteiq_reports
     )
   );
 
+revoke all on public.siteiq_reports from public, anon, authenticated;
 grant select on public.siteiq_reports to authenticated;
 
 create index if not exists projects_user_id_created_at_idx
