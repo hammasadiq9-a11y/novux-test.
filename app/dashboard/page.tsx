@@ -577,13 +577,27 @@ export default function DashboardPage() {
 useEffect(() => {
   const init = async () => {
     const { data: { session } } = await supabase.auth.getSession()
-    if (session?.user) {
-      setUserId(session.user.id)
-      const { data: profile } = await supabase.from('profiles').select('full_name').eq('id', session.user.id).single()
-      if (profile?.full_name) setUserName(profile.full_name.split(' ')[0])
-      if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) setIsAdmin(true)
+    if (!session?.user) {
+      setSites([])
+      setLoading(false)
+      return
     }
-    const { data } = await supabase.from('projects').select('id,name,template,created_at,html,deployed_url').order('created_at', { ascending: false })
+
+    setUserId(session.user.id)
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', session.user.id)
+      .maybeSingle()
+    if (profile?.full_name) setUserName(profile.full_name.split(' ')[0])
+    if (session.user.email === process.env.NEXT_PUBLIC_ADMIN_EMAIL) setIsAdmin(true)
+
+    const { data, error } = await supabase
+      .from('projects')
+      .select('id,name,template,created_at,html,deployed_url')
+      .eq('user_id', session.user.id)
+      .order('created_at', { ascending: false })
+    if (error) console.error('Dashboard project load failed:', error)
     if (data) {
       setSites(data.map(p => ({
         id:        p.id,
