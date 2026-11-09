@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, rateLimitAsync } from '@/lib/server-auth'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CheckStatus = 'pass' | 'warn' | 'fail'
@@ -441,16 +441,18 @@ export async function POST(req: NextRequest) {
     if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
     if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
     if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to use SiteIQ.' }, { status: 403 })
-    if (!rateLimit(`siteiq:${user.id}`, 10, 60_000)) {
+    if (!(await rateLimitAsync('siteiq:' + user.id, 10, 60_000))) {
       return NextResponse.json({ error: 'Too many SiteIQ requests. Try again shortly.' }, { status: 429 })
     }
 
-    const contentLength = Number(req.headers.get('content-length') ?? 0)
-    if (contentLength > 650_000) {
+    const rawBody = await req.text()
+    if (new TextEncoder().encode(rawBody).byteLength > 650_000) {
       return NextResponse.json({ error: 'Request is too large' }, { status: 413 })
     }
-
-    const body = await req.json().catch(() => null)
+    const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+    }
     const html = body?.html
     const projectId = body?.projectId
 
