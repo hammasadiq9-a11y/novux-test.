@@ -1,0 +1,38 @@
+name: Novux checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [fix/security-hardening]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "ci-placeholder-anon-key"
+      SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
+      ADMIN_USER_ID: "00000000-0000-4000-8000-000000000000"
+      GEMINI_API_KEY: "ci-placeholder-gemini-key"
+      CLOUDFLARE_ACCOUNT_ID: "ci-placeholder-account"
+      CLOUDFLARE_API_TOKEN: "ci-placeholder-cloudflare-token"
+      GOOGLE_PLACES_API_KEY: "ci-placeholder-places-key"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Build production app
+        run: npm run build
