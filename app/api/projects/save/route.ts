@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
-import {getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const supabase = getAdminClient()
 
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!parsedBody.ok) {
     return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   }
-  const body = parsedBody.value as Record<string, any>
+  const body = parsedBody.value as Record<string, unknown>
   if (!body || typeof body !== 'object' || Array.isArray(body) || !validateText(body.name, 120) || !validateHtml(body.html)) {
     return NextResponse.json({ error: 'Invalid project payload' }, { status: 400 })
   }
