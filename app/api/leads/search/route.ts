@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, rateLimitAsync, validateText } from '@/lib/server-auth'
+import {getAdminClient, requireUser, rateLimitAsync, validateText, readJsonBody } from '@/lib/server-auth'
 
 type GoogleReview = {
   authorAttribution?: { displayName?: string }
@@ -36,11 +36,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
   }
 
-  const rawBody = await req.text()
-  if (new TextEncoder().encode(rawBody).byteLength > 8_000) {
-    return NextResponse.json({ error: 'Request body is too large' }, { status: 413 })
+  const parsedBody = await readJsonBody(req, 8_000)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   }
-  const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+  const body = parsedBody.value as Record<string, any>
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
