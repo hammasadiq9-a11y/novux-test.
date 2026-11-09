@@ -37,7 +37,7 @@ begin
           then now() else public.api_rate_limits.window_started_at end,
         request_count = case
           when public.api_rate_limits.window_started_at + make_interval(secs => p_window_seconds) <= now()
-          then 1 else public.api_rate_limits.request_count + 1 end
+          then 1 else least(public.api_rate_limits.request_count + 1, p_limit + 1) end
   returning request_count, window_started_at into v_count, v_started;
 
   return v_count <= p_limit;
@@ -65,7 +65,7 @@ begin
   update public.profiles
      set generations_used = coalesce(generations_used, 0) + 1
    where id = p_user_id
-     and coalesce(plan, 'free') <> 'banned'
+     and coalesce(plan, 'free') in ('free', 'pro', 'agency')
      and (coalesce(plan, 'free') <> 'free' or coalesce(generations_used, 0) < p_free_limit)
   returning id into v_user_id;
 
