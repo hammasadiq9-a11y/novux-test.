@@ -16,7 +16,6 @@ export async function requireUser(req: NextRequest): Promise<User | null> {
   const match = header.match(/^Bearer\s+(.+)$/i)
   const token = match?.[1]?.trim()
   if (!token) return null
-  if (!token) return null
   const { data, error } = await admin.auth.getUser(token)
   if (error || !data.user) return null
   return data.user
