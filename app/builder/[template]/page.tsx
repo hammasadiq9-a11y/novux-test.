@@ -219,7 +219,7 @@ function VariationPicker({ variations, onPick, onRegenerate }: { variations: str
                 </div>
               </div>
               <div style={{ width: '100%', height: `${CONT_H}px`, overflow: 'hidden', position: 'relative', backgroundColor: '#000' }}>
-                <iframe srcDoc={html} sandbox="allow-scripts allow-forms allow-popups allow-modals" style={{ width: `${IFRAME_W}px`, height: `${IFRAME_H}px`, border: 'none', transform: `scale(${SCALE})`, transformOrigin: 'top left', pointerEvents: 'none' }} title={`Variation ${i + 1}`} />
+                <iframe srcDoc={html} sandbox="allow-scripts allow-forms" style={{ width: `${IFRAME_W}px`, height: `${IFRAME_H}px`, border: 'none', transform: `scale(${SCALE})`, transformOrigin: 'top left', pointerEvents: 'none' }} title={`Variation ${i + 1}`} />
                 {hovered === i && (
                   <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ backgroundColor: 'var(--accent)', color: '#000', fontFamily: 'var(--f-body)', fontWeight: 700, fontSize: '0.85rem', padding: '0.65rem 1.75rem', borderRadius: '8px' }}>Select this variation →</div>
@@ -504,7 +504,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
             </div>
             <div style={{ flex: 1, display: 'flex', justifyContent: 'center', overflow: 'hidden', padding: device !== 'desktop' ? '2rem 0' : 0 }}>
               <iframe ref={iframeRef} srcDoc={currentCode}
-                sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                sandbox="allow-scripts allow-forms"
                 style={{ width: DEVICE_WIDTHS[device], height: '100%', border: 'none', borderRadius: device !== 'desktop' ? '12px' : 0, boxShadow: device !== 'desktop' ? '0 24px 80px rgba(0,0,0,0.8)' : 'none', transition: 'border-radius 300ms' }}
                 title="Preview" />
             </div>
