@@ -228,7 +228,7 @@ function SiteCard({ site, index, onDelete }: { site: Site; index: number; onDele
         {site.html ? (
           <>
             <div style={{ width: `${THUMB.W * THUMB.SCALE}px`, height: `${THUMB.H * THUMB.SCALE}px` }}>
-              <iframe srcDoc={site.html} style={{ width: `${THUMB.W}px`, height: `${THUMB.H}px`, border: 'none', transform: `scale(${THUMB.SCALE})`, transformOrigin: 'top left', pointerEvents: 'none' }} title={site.name} sandbox="allow-same-origin" />
+              <iframe srcDoc={site.html} style={{ width: `${THUMB.W}px`, height: `${THUMB.H}px`, border: 'none', transform: `scale(${THUMB.SCALE})`, transformOrigin: 'top left', pointerEvents: 'none' }} title={site.name} sandbox="" />
             </div>
             <div style={{ position: 'absolute', inset: 0, background: hovered ? 'rgba(0,0,0,0.2)' : 'linear-gradient(to bottom, transparent 40%, rgba(15,15,15,0.95) 100%)', transition: 'background 300ms' }} />
           </>
