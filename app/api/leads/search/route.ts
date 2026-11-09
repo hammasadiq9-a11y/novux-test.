@@ -76,6 +76,7 @@ export async function POST(req: NextRequest) {
         ].join(','),
       },
       body: JSON.stringify({ textQuery: `${query} in ${location}`, pageSize: 10 }),
+      signal: AbortSignal.timeout(20_000),
     })
 
     if (!res.ok) {
