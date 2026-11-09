@@ -7,6 +7,14 @@ const supabase = getAdminClient()
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .maybeSingle()
+  if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
+  if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+  if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to save projects.' }, { status: 403 })
 
   if (!(await rateLimitAsync('save-project:' + user.id, 20, 60_000))) {
     return NextResponse.json({ error: 'Too many project save requests' }, { status: 429 })
