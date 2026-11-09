@@ -552,7 +552,7 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
       .join('') ?? ''
     const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
 
-    if (!clean || !/<html[\s>]/i.test(clean) || !/<body[\s>]/i.test(clean)) {
+    if (!validateHtml(clean, 600_000)) {
       await releaseReservation()
       return NextResponse.json({ error: 'Gemini returned invalid or empty HTML' }, { status: 502 })
     }
