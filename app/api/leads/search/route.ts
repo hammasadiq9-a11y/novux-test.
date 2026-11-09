@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, rateLimitAsync, validateText } from '@/lib/server-auth'
 
 type GoogleReview = {
   authorAttribution?: { displayName?: string }
@@ -32,14 +32,21 @@ export async function POST(req: NextRequest) {
   if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to search for leads.' }, { status: 403 })
-  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) {
+  if (!(await rateLimitAsync('leads:' + user.id, 10, 60_000))) {
     return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
   }
 
-  const body = await req.json().catch(() => null)
-  const query = typeof body?.query === 'string' ? body.query.trim().slice(0, 120) : ''
-  const location = typeof body?.location === 'string' ? body.location.trim().slice(0, 120) : ''
-  if (!query || !location) {
+  const rawBody = await req.text()
+  if (new TextEncoder().encode(rawBody).byteLength > 8_000) {
+    return NextResponse.json({ error: 'Request body is too large' }, { status: 413 })
+  }
+  const body = (() => { try { return JSON.parse(rawBody) } catch { return null } })()
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+  }
+  const query = body.query
+  const location = body.location
+  if (!validateText(query, 120) || !validateText(location, 120)) {
     return NextResponse.json({ error: 'query and location are required' }, { status: 400 })
   }
 
