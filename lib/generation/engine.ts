@@ -134,6 +134,13 @@ const SECTION_PLANS: Record<Industry, DesignBlueprint['sections']> = {
 }
 
 function classifyIndustry(template = '', offering = ''): Industry {
+  const explicitIndustries: Industry[] = [
+    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',
+    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
+    'community', 'local-business', 'other',
+  ]
+  if (explicitIndustries.includes(template as Industry)) return template as Industry
+
   const value = `${template} ${offering}`.toLowerCase()
   if (/restaurant|cafe|café|food|bakery|cater|bar|grill/.test(value)) return 'restaurant'
   if (/saas|software|app|platform|tech|technology|startup/.test(value)) return 'saas'
