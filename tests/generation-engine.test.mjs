@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {
   auditGeneratedHtml,
+  hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
 } from '../lib/generation/engine.ts'
@@ -107,4 +108,20 @@ test('benchmark fixture covers all six required business briefs', async () => {
   )
   assert.deepEqual(actualIndustries, expectedIndustries)
   assert.ok(benchmarkBriefs.every((brief) => brief.businessName && brief.offering && brief.goal))
+})
+
+test('critical safety failures block generation even when the overall score is high', () => {
+  const html = `<!doctype html>
+<html lang="en"><head><title>Northstar | Workflow tools</title>
+<meta name="description" content="Workflow tools for teams that need clear operations and better handoffs.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>@media (max-width: 700px) { main { padding: 1rem; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+</head><body><nav aria-label="Main"><a href="javascript:alert(1)">Main</a></nav>
+<main id="main"><h1>Make work easier to follow</h1><section id="features" data-section="features"><h2>Features</h2></section></main>
+</body></html>`
+  const audit = auditGeneratedHtml(html)
+  assert.ok(audit.score >= 55)
+  assert.equal(audit.checks.noDangerousUrls, false)
+  assert.equal(hasCriticalGenerationSafetyFailures(audit), true)
 })
