@@ -30,6 +30,21 @@ const FONTS = `
   }
 
   html { background: var(--bg); color: var(--text); }
+  .builder-editor { position: relative; min-width: 0; }
+  .builder-topbar { min-height: 52px; flex-wrap: wrap; }
+  .builder-preview { min-width: 0; }
+  .builder-chat { width: 340px; flex-shrink: 0; }
+  @media (max-width: 760px) {
+    .builder-topbar { height: auto !important; min-height: 52px; padding: 0.55rem 0.75rem !important; gap: 0.45rem !important; }
+    .builder-topbar .builder-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .builder-topbar .builder-device-switch { margin-left: auto; }
+    .builder-chat { position: absolute; z-index: 80; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); box-shadow: -24px 0 70px rgba(0,0,0,0.55); }
+    .builder-editor { overflow: hidden; }
+  }
+  @media (max-width: 480px) {
+    .builder-topbar .builder-brand { display: none; }
+    .builder-topbar .builder-actions button { padding-left: 0.55rem !important; padding-right: 0.55rem !important; }
+  }
   .step-panel { min-width: 0; }
   .step-panel__number { min-width: 0; }
   @media (max-width: 640px) {
@@ -408,6 +423,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
   const [isRevising,  setIsRevising]  = useState(false)
   const [revHistory,  setRevHistory]  = useState<{ role: string; content: string }[]>([])
   const [copyOk,      setCopyOk]      = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved')
+  const [qualitySummary, setQualitySummary] = useState('')
+  const [previewRevision, setPreviewRevision] = useState(0)
 
   useEffect(() => { gsap.fromTo(wrapRef.current, { opacity: 0 }, { opacity: 1, duration: 0.5 }) }, [])
   useEffect(() => {
@@ -415,6 +433,35 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     gsap.to(iframeRef.current, { width: DEVICE_WIDTHS[device], duration: 0.4, ease: 'power3.out' })
   }, [device])
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [chatLog])
+
+  const persistCurrentCode = async (html: string) => {
+    if (!projectId) {
+      setSaveStatus('unsaved')
+      return false
+    }
+    setSaveStatus('saving')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Your session has expired. Sign in again to save changes.')
+      const res = await fetch('/api/projects/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ projectId, html }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not save website changes.')
+      setSaveStatus('saved')
+      return true
+    } catch (error) {
+      setSaveStatus('unsaved')
+      setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? `Preview updated, but saving failed: ${error.message}` : 'Preview updated, but saving failed. Try Save changes.' }])
+      return false
+    }
+  }
+
+  const handleSaveChanges = async () => {
+    await persistCurrentCode(currentCode)
+  }
 
   const handleRevision = async () => {
     if (!revInput.trim() || isRevising) return
@@ -425,16 +472,20 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     try {
       const { data: { session } } = await supabase.auth.getSession()
       const res  = await fetch('/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) }, body: JSON.stringify({ currentCode, revisionRequest: msg, history: revHistory }) })
-      const data = await res.json()
-      if (data.updatedCode) {
-        setCurrentCode(data.updatedCode)
-        setRevHistory(p => [...p, { role: 'user', content: msg }, { role: 'assistant', content: data.updatedCode }])
-        setChatLog(p => [...p, { from: 'ai', text: '✓ Done — preview updated.' }])
-      } else {
-        setChatLog(p => [...p, { from: 'ai', text: 'Something went wrong. Try again.' }])
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.updatedCode) {
+        const details = Array.isArray(data.qualityWarnings) ? ` ${data.qualityWarnings.join(' ')}` : ''
+        throw new Error((data.error || 'The revision could not be applied.') + details)
       }
-    } catch {
-      setChatLog(p => [...p, { from: 'ai', text: 'Request failed. Check your connection.' }])
+      setCurrentCode(data.updatedCode)
+      setPreviewRevision(value => value + 1)
+      setRevHistory(p => [...p, { role: 'user', content: msg }, { role: 'assistant', content: data.updatedCode }])
+      const score = typeof data.quality?.structuralScore === 'number' ? data.quality.structuralScore : null
+      setQualitySummary(score == null ? '' : `Safety and structure checks: ${score}/100`)
+      setChatLog(p => [...p, { from: 'ai', text: 'Revision applied. The preview has been updated.' }])
+      await persistCurrentCode(data.updatedCode)
+    } catch (error) {
+      setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? error.message : 'Request failed. Check your connection.' }])
     } finally { setIsRevising(false) }
   }
 
@@ -463,26 +514,26 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
   return (
     <>
       <style>{FONTS}</style>
-      <div ref={wrapRef} style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
+      <div ref={wrapRef} className="builder-editor" style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
         {saveError && (
           <div role="alert" style={{ padding: '0.75rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.08)', borderBottom: '1px solid rgba(255,77,77,0.25)', color: '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5 }}>
             Project not saved: {saveError}. Your generated website is still open; copy or download the HTML so you keep a copy while we fix saving.
           </div>
         )}
         {/* Topbar */}
-        <div style={{ height: '52px', flexShrink: 0, borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(5,5,5,0.96)', backdropFilter: 'blur(20px)', display: 'flex', alignItems: 'center', padding: '0 1.25rem', gap: '0.75rem', zIndex: 50 }}>
-          <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.25rem', letterSpacing: '0.04em', flexShrink: 0 }}>NOV<span style={{ color: 'var(--accent)' }}>UX</span></span>
+        <div className="builder-topbar" style={{ height: '52px', flexShrink: 0, borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(5,5,5,0.96)', backdropFilter: 'blur(20px)', display: 'flex', alignItems: 'center', padding: '0 1.25rem', gap: '0.75rem', zIndex: 50 }}>
+          <span className="builder-brand" style={{ fontFamily: 'var(--f-label)', fontSize: '1.25rem', letterSpacing: '0.04em', flexShrink: 0 }}>NOV<span style={{ color: 'var(--accent)' }}>UX</span></span>
           <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--border)', flexShrink: 0 }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: 0, overflow: 'hidden' }}>
             <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.8rem', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{businessName}</span>
             <span style={{ fontFamily: 'var(--f-label)', fontSize: '0.65rem', letterSpacing: '0.08em', color: 'var(--accent)', backgroundColor: 'var(--accent-dim)', border: '1px solid var(--accent-mid)', padding: '0.15rem 0.5rem', borderRadius: '4px', flexShrink: 0 }}>{template.toUpperCase()}</span>
           </div>
-          <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '3px' }}>
+          <div className="builder-device-switch" style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '3px' }}>
             {renderDeviceButton("🖥", "desktop")}
             {renderDeviceButton("⬜", "tablet")}
             {renderDeviceButton("📱", "mobile")}
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <div className="builder-actions" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Btn variant="ghost" size="sm" onClick={onReset}>↺ Rebuild</Btn>
             <Btn variant="ghost" size="sm" onClick={downloadHTML}>↓ HTML</Btn>
             <button onClick={sharePreview}
@@ -499,7 +550,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
 
         {/* Main */}
         <div style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
-          <div style={{ flex: 1, overflow: 'hidden', backgroundColor: '#030303', display: 'flex', flexDirection: 'column' }}>
+          <div className="builder-preview" style={{ flex: 1, overflow: 'hidden', backgroundColor: '#030303', display: 'flex', flexDirection: 'column' }}>
             <div style={{ flexShrink: 0, backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div style={{ display: 'flex', gap: '5px' }}>
                 {['rgba(255,80,80,0.4)', 'rgba(255,190,50,0.4)', 'rgba(80,200,80,0.4)'].map((c, i) => <div key={i} style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: c }} />)}
@@ -507,10 +558,11 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
               <div style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: '5px', padding: '0.2rem 0.75rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
                 <span style={{ fontSize: '0.55rem', color: 'var(--accent)', opacity: 0.6 }}>🔒</span>
                 <span style={{ fontFamily: 'monospace', fontSize: '0.7rem', color: 'var(--muted)' }}>{slug}.novux.app</span>
+                <button onClick={() => setPreviewRevision(value => value + 1)} aria-label="Reload website preview" title="Reload preview" style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '5px', color: 'var(--muted)', padding: '0.15rem 0.45rem', cursor: 'pointer', fontSize: '0.7rem' }}>↻</button>
               </div>
             </div>
             <div style={{ flex: 1, display: 'flex', justifyContent: 'center', overflow: 'hidden', padding: device !== 'desktop' ? '2rem 0' : 0 }}>
-              <iframe ref={iframeRef} srcDoc={currentCode}
+              <iframe key={previewRevision} ref={iframeRef} srcDoc={currentCode}
                 sandbox="allow-scripts allow-forms"
                 style={{ width: DEVICE_WIDTHS[device], height: '100%', border: 'none', borderRadius: device !== 'desktop' ? '12px' : 0, boxShadow: device !== 'desktop' ? '0 24px 80px rgba(0,0,0,0.8)' : 'none', transition: 'border-radius 300ms' }}
                 title="Preview" />
@@ -518,7 +570,11 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
           </div>
 
           {showChat && (
-            <div style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
+            <div className="builder-chat" style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                <span role="status" style={{ fontFamily: 'var(--f-body)', fontSize: '0.68rem', color: saveStatus === 'saved' ? 'var(--success)' : 'var(--muted)' }}>{saveStatus === 'saving' ? 'Saving changes…' : saveStatus === 'saved' ? 'All changes saved' : 'Changes not saved'}{qualitySummary ? ` · ${qualitySummary}` : ''}</span>
+                {saveStatus === 'unsaved' && <button onClick={handleSaveChanges} style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: '6px', color: 'var(--accent)', padding: '0.25rem 0.55rem', cursor: 'pointer', fontSize: '0.68rem' }}>Save changes</button>}
+              </div>
               <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <div>
                   <Label style={{ display: 'block', marginBottom: '0.25rem' }}>AI REVISION</Label>
