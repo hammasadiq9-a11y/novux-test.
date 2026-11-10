@@ -6,7 +6,11 @@ export type GenerationBrief = {
   targetCustomer?: string
   goal?: string
   brandFeel?: string
+  colorPalette?: string
+  typography?: string
+  referenceUrl?: string
   template?: string
+  industry?: Industry
   businessDescription?: string
   city?: string
   reviews?: Array<{ author: string; rating: number; text: string }>
@@ -32,6 +36,9 @@ export type DesignBlueprint = {
   audience: string
   primaryAction: string
   visualDirection: string
+  colorPalette: string
+  typography: string
+  referenceUrl: string
   layoutArchetype: string
   contentPrinciples: string[]
   sections: Array<{ id: string; purpose: string }>
@@ -134,6 +141,13 @@ const SECTION_PLANS: Record<Industry, DesignBlueprint['sections']> = {
 }
 
 function classifyIndustry(template = '', offering = ''): Industry {
+  const explicitIndustries: Industry[] = [
+    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',
+    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
+    'community', 'local-business', 'other',
+  ]
+  if (explicitIndustries.includes(template as Industry)) return template as Industry
+
   const value = `${template} ${offering}`.toLowerCase()
   if (/restaurant|cafe|café|food|bakery|cater|bar|grill/.test(value)) return 'restaurant'
   if (/saas|software|app|platform|tech|technology|startup/.test(value)) return 'saas'
@@ -171,17 +185,30 @@ function inferAction(goal = '', industry: Industry): string {
 }
 
 export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
-  const industry = classifyIndustry(brief.template, brief.offering)
+  const supportedIndustries: Industry[] = [
+    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',
+    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
+    'community', 'local-business', 'other',
+  ]
+  const industry = brief.industry && supportedIndustries.includes(brief.industry)
+    ? brief.industry
+    : classifyIndustry(brief.template, brief.offering)
   const audience = brief.targetCustomer?.trim() || 'The audience most likely to need this offer'
   const visualDirection = brief.brandFeel?.trim()
     ? `Interpret the requested brand feel "${brief.brandFeel.trim()}" through a distinctive visual concept appropriate to ${industry}; do not apply a stock theme.`
     : `Choose a distinctive visual concept appropriate to ${industry}, the offer and its audience. Avoid predictable category clichés.`
+  const colorPalette = brief.colorPalette?.trim() || 'Choose a considered palette appropriate to the business and audience.'
+  const typography = brief.typography?.trim() || 'Choose a distinctive, highly readable type system appropriate to the visual concept.'
+  const referenceUrl = brief.referenceUrl?.trim() || ''
 
   return {
     industry,
     audience,
     primaryAction: inferAction(brief.goal, industry),
     visualDirection,
+    colorPalette,
+    typography,
+    referenceUrl,
     layoutArchetype: {
       restaurant: 'Editorial dining experience with strong food imagery, considered menu typography and practical visit information',
       saas: 'Product-led narrative with a clear interface showcase, use-case hierarchy and a focused conversion path',
@@ -223,6 +250,10 @@ Industry: ${blueprint.industry}
 Audience: ${blueprint.audience}
 Primary action: ${blueprint.primaryAction}
 Visual direction: ${blueprint.visualDirection}
+Colour direction: ${blueprint.colorPalette}
+Typography direction: ${blueprint.typography}
+Reference website: ${blueprint.referenceUrl || 'None supplied'}
+Treat any reference website as inspiration for broad mood only. Do not reproduce its layout, copy, brand assets or distinctive design.
 Layout archetype: ${blueprint.layoutArchetype}
 
 PAGE STRUCTURE

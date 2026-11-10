@@ -30,6 +30,28 @@ const FONTS = `
   }
 
   html { background: var(--bg); color: var(--text); }
+  .builder-editor { position: relative; min-width: 0; }
+  .builder-topbar { min-height: 52px; flex-wrap: wrap; }
+  .builder-preview { min-width: 0; }
+  .builder-main { position: relative; min-height: 0; }
+  .builder-chat { width: 340px; flex-shrink: 0; }
+  @media (max-width: 760px) {
+    .builder-topbar { height: auto !important; min-height: 52px; padding: 0.55rem 0.75rem !important; gap: 0.45rem !important; }
+    .builder-topbar .builder-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .builder-topbar .builder-device-switch { margin-left: auto; }
+    .builder-chat { position: absolute; z-index: 80; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); box-shadow: -24px 0 70px rgba(0,0,0,0.55); }
+    .builder-editor { overflow: hidden; }
+  }
+  @media (max-width: 480px) {
+    .builder-topbar .builder-brand { display: none; }
+    .builder-topbar .builder-actions button { padding-left: 0.55rem !important; padding-right: 0.55rem !important; }
+  }
+  .step-panel { min-width: 0; }
+  .step-panel__number { min-width: 0; }
+  @media (max-width: 640px) {
+    .step-panel { grid-template-columns: minmax(0, 1fr) !important; gap: 1rem !important; }
+    .step-panel__number { font-size: 2rem !important; color: var(--accent) !important; }
+  }
   ::selection { background: var(--accent); color: #000; }
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -101,9 +123,9 @@ function StepPanel({ children, stepNum }: { children: React.ReactNode; stepNum: 
     gsap.fromTo(ref.current, { opacity: 0, clipPath: 'inset(0 0 100% 0)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0)', duration: 0.6, ease: 'power4.out' })
   }, [])
   return (
-    <div ref={ref} style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: '0 2.5rem', opacity: 0 }}>
+    <div ref={ref} className="step-panel" style={{ display: 'grid', gridTemplateColumns: '80px minmax(0, 1fr)', gap: '0 2.5rem', opacity: 0 }}>
       <div style={{ paddingTop: '0.25rem' }}>
-        <div style={{ fontFamily: 'var(--f-label)', fontSize: '6rem', lineHeight: 1, color: 'var(--border2)', userSelect: 'none' }}>
+        <div className="step-panel__number" style={{ fontFamily: 'var(--f-label)', fontSize: '6rem', lineHeight: 1, color: 'var(--border2)', userSelect: 'none' }}>
           {String(stepNum).padStart(2, '0')}
         </div>
       </div>
@@ -402,6 +424,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
   const [isRevising,  setIsRevising]  = useState(false)
   const [revHistory,  setRevHistory]  = useState<{ role: string; content: string }[]>([])
   const [copyOk,      setCopyOk]      = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>(saveError ? 'unsaved' : 'saved')
+  const [qualitySummary, setQualitySummary] = useState('')
+  const [previewRevision, setPreviewRevision] = useState(0)
 
   useEffect(() => { gsap.fromTo(wrapRef.current, { opacity: 0 }, { opacity: 1, duration: 0.5 }) }, [])
   useEffect(() => {
@@ -409,6 +434,35 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     gsap.to(iframeRef.current, { width: DEVICE_WIDTHS[device], duration: 0.4, ease: 'power3.out' })
   }, [device])
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [chatLog])
+
+  const persistCurrentCode = async (html: string) => {
+    if (!projectId) {
+      setSaveStatus('unsaved')
+      return false
+    }
+    setSaveStatus('saving')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Your session has expired. Sign in again to save changes.')
+      const res = await fetch('/api/projects/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ projectId, html }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not save website changes.')
+      setSaveStatus('saved')
+      return true
+    } catch (error) {
+      setSaveStatus('unsaved')
+      setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? `Preview updated, but saving failed: ${error.message}` : 'Preview updated, but saving failed. Try Save changes.' }])
+      return false
+    }
+  }
+
+  const handleSaveChanges = async () => {
+    await persistCurrentCode(currentCode)
+  }
 
   const handleRevision = async () => {
     if (!revInput.trim() || isRevising) return
@@ -419,16 +473,20 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     try {
       const { data: { session } } = await supabase.auth.getSession()
       const res  = await fetch('/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) }, body: JSON.stringify({ currentCode, revisionRequest: msg, history: revHistory }) })
-      const data = await res.json()
-      if (data.updatedCode) {
-        setCurrentCode(data.updatedCode)
-        setRevHistory(p => [...p, { role: 'user', content: msg }, { role: 'assistant', content: data.updatedCode }])
-        setChatLog(p => [...p, { from: 'ai', text: '✓ Done — preview updated.' }])
-      } else {
-        setChatLog(p => [...p, { from: 'ai', text: 'Something went wrong. Try again.' }])
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.updatedCode) {
+        const details = Array.isArray(data.qualityWarnings) ? ` ${data.qualityWarnings.join(' ')}` : ''
+        throw new Error((data.error || 'The revision could not be applied.') + details)
       }
-    } catch {
-      setChatLog(p => [...p, { from: 'ai', text: 'Request failed. Check your connection.' }])
+      setCurrentCode(data.updatedCode)
+      setPreviewRevision(value => value + 1)
+      setRevHistory(p => [...p, { role: 'user', content: msg }, { role: 'assistant', content: data.updatedCode }])
+      const score = typeof data.quality?.structuralScore === 'number' ? data.quality.structuralScore : null
+      setQualitySummary(score == null ? '' : `Safety and structure checks: ${score}/100`)
+      setChatLog(p => [...p, { from: 'ai', text: 'Revision applied. The preview has been updated.' }])
+      await persistCurrentCode(data.updatedCode)
+    } catch (error) {
+      setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? error.message : 'Request failed. Check your connection.' }])
     } finally { setIsRevising(false) }
   }
 
@@ -457,29 +515,29 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
   return (
     <>
       <style>{FONTS}</style>
-      <div ref={wrapRef} style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
+      <div ref={wrapRef} className="builder-editor" style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
         {saveError && (
           <div role="alert" style={{ padding: '0.75rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.08)', borderBottom: '1px solid rgba(255,77,77,0.25)', color: '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5 }}>
             Project not saved: {saveError}. Your generated website is still open; copy or download the HTML so you keep a copy while we fix saving.
           </div>
         )}
         {/* Topbar */}
-        <div style={{ height: '52px', flexShrink: 0, borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(5,5,5,0.96)', backdropFilter: 'blur(20px)', display: 'flex', alignItems: 'center', padding: '0 1.25rem', gap: '0.75rem', zIndex: 50 }}>
-          <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.25rem', letterSpacing: '0.04em', flexShrink: 0 }}>NOV<span style={{ color: 'var(--accent)' }}>UX</span></span>
+        <div className="builder-topbar" style={{ height: '52px', flexShrink: 0, borderBottom: '1px solid var(--border)', backgroundColor: 'rgba(5,5,5,0.96)', backdropFilter: 'blur(20px)', display: 'flex', alignItems: 'center', padding: '0 1.25rem', gap: '0.75rem', zIndex: 50 }}>
+          <span className="builder-brand" style={{ fontFamily: 'var(--f-label)', fontSize: '1.25rem', letterSpacing: '0.04em', flexShrink: 0 }}>NOV<span style={{ color: 'var(--accent)' }}>UX</span></span>
           <div style={{ width: '1px', height: '18px', backgroundColor: 'var(--border)', flexShrink: 0 }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: 0, overflow: 'hidden' }}>
             <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.8rem', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{businessName}</span>
             <span style={{ fontFamily: 'var(--f-label)', fontSize: '0.65rem', letterSpacing: '0.08em', color: 'var(--accent)', backgroundColor: 'var(--accent-dim)', border: '1px solid var(--accent-mid)', padding: '0.15rem 0.5rem', borderRadius: '4px', flexShrink: 0 }}>{template.toUpperCase()}</span>
           </div>
-          <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '3px' }}>
+          <div className="builder-device-switch" style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '3px' }}>
             {renderDeviceButton("🖥", "desktop")}
             {renderDeviceButton("⬜", "tablet")}
             {renderDeviceButton("📱", "mobile")}
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <div className="builder-actions" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Btn variant="ghost" size="sm" onClick={onReset}>↺ Rebuild</Btn>
             <Btn variant="ghost" size="sm" onClick={downloadHTML}>↓ HTML</Btn>
-            <button onClick={sharePreview}
+            <button onClick={sharePreview} disabled={!previewToken} title={previewToken ? 'Copy share link' : 'Save the project first to enable sharing'}
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: `1px solid ${copyOk ? 'rgba(100,220,130,0.3)' : 'var(--border)'}`, backgroundColor: copyOk ? 'rgba(100,220,130,0.08)' : 'transparent', color: copyOk ? '#6ddc82' : 'var(--muted)', cursor: 'pointer', transition: 'all 200ms' }}>
               {copyOk ? '✓ Copied' : '⎋ Share'}
             </button>
@@ -492,8 +550,8 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
         </div>
 
         {/* Main */}
-        <div style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
-          <div style={{ flex: 1, overflow: 'hidden', backgroundColor: '#030303', display: 'flex', flexDirection: 'column' }}>
+        <div className="builder-main" style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
+          <div className="builder-preview" style={{ flex: 1, overflow: 'hidden', backgroundColor: '#030303', display: 'flex', flexDirection: 'column' }}>
             <div style={{ flexShrink: 0, backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div style={{ display: 'flex', gap: '5px' }}>
                 {['rgba(255,80,80,0.4)', 'rgba(255,190,50,0.4)', 'rgba(80,200,80,0.4)'].map((c, i) => <div key={i} style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: c }} />)}
@@ -501,10 +559,11 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
               <div style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: '5px', padding: '0.2rem 0.75rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
                 <span style={{ fontSize: '0.55rem', color: 'var(--accent)', opacity: 0.6 }}>🔒</span>
                 <span style={{ fontFamily: 'monospace', fontSize: '0.7rem', color: 'var(--muted)' }}>{slug}.novux.app</span>
+                <button onClick={() => setPreviewRevision(value => value + 1)} aria-label="Reload website preview" title="Reload preview" style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '5px', color: 'var(--muted)', padding: '0.15rem 0.45rem', cursor: 'pointer', fontSize: '0.7rem' }}>↻</button>
               </div>
             </div>
             <div style={{ flex: 1, display: 'flex', justifyContent: 'center', overflow: 'hidden', padding: device !== 'desktop' ? '2rem 0' : 0 }}>
-              <iframe ref={iframeRef} srcDoc={currentCode}
+              <iframe key={previewRevision} ref={iframeRef} srcDoc={currentCode}
                 sandbox="allow-scripts allow-forms"
                 style={{ width: DEVICE_WIDTHS[device], height: '100%', border: 'none', borderRadius: device !== 'desktop' ? '12px' : 0, boxShadow: device !== 'desktop' ? '0 24px 80px rgba(0,0,0,0.8)' : 'none', transition: 'border-radius 300ms' }}
                 title="Preview" />
@@ -512,7 +571,11 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
           </div>
 
           {showChat && (
-            <div style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
+            <div className="builder-chat" style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                <span role="status" style={{ fontFamily: 'var(--f-body)', fontSize: '0.68rem', color: saveStatus === 'saved' ? 'var(--success)' : 'var(--muted)' }}>{saveStatus === 'saving' ? 'Saving changes…' : saveStatus === 'saved' ? 'All changes saved' : 'Changes not saved'}{qualitySummary ? ` · ${qualitySummary}` : ''}</span>
+                {saveStatus === 'unsaved' && (projectId ? <button onClick={handleSaveChanges} style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: '6px', color: 'var(--accent)', padding: '0.25rem 0.55rem', cursor: 'pointer', fontSize: '0.68rem' }}>Save changes</button> : <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.65rem', color: 'var(--muted)' }}>Download HTML to keep a copy</span>)}
+              </div>
               <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <div>
                   <Label style={{ display: 'block', marginBottom: '0.25rem' }}>AI REVISION</Label>
@@ -580,16 +643,20 @@ export default function BuilderPage() {
   const searchParams = useSearchParams()
   const template     = params.template as string
 
-  const TOTAL_STEPS = 6
+  const TOTAL_STEPS = 7
 
   const [step,           setStep]           = useState(() => searchParams.get('business_name') ? 2 : 1)
   const [businessName,   setBusinessName]   = useState(searchParams.get('business_name') ?? '')
+  const [selectedIndustry, setSelectedIndustry] = useState('')
   const [offering,       setOffering]       = useState('')
   const [city,           setCity]           = useState(searchParams.get('city') ?? '')
   const reviews = (searchParams.get('reviews') ?? '').slice(0, 12000)
   const [targetCustomer, setTargetCustomer] = useState('')
   const [goal,           setGoal]           = useState('')
   const [brandFeel,      setBrandFeel]      = useState('')
+  const [colorPalette,   setColorPalette]   = useState('')
+  const [typography,     setTypography]     = useState('')
+  const [referenceUrl,   setReferenceUrl]   = useState('')
   const [variations,     setVariations]     = useState<string[]>([])
   const [generatedCode,  setGeneratedCode]  = useState('')
   const [currentState,   setCurrentState]   = useState<object | null>(null)
@@ -611,7 +678,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, reviews }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl, template, industry: selectedIndustry, reviews }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -626,20 +693,20 @@ export default function BuilderPage() {
   
 
   const handleGenerate = async () => {
-    setIsError(false); setStep(7); setReadyCount(0)
+    setIsError(false); setErrorMessage(''); setStep(8); setReadyCount(0)
     try {
       const result = await generateOne()
       setVariations([result.html])
       setCurrentState(result.state)
-      setStep(8)
+      setStep(9)
     } catch (err: unknown) {
-      console.error(err); setIsError(true); setStep(6)
+      console.error(err); setIsError(true); setStep(7)
       if (err instanceof Error) setErrorMessage(err.message)
     }
   }
 
   const handlePick = async (html: string) => {
-    setGeneratedCode(html); setStep(9); setSaveError('')
+    setGeneratedCode(html); setStep(10); setSaveError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) {
@@ -649,7 +716,7 @@ export default function BuilderPage() {
       const res = await fetch('/api/projects/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
+        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl }),
       })
       const saved = await res.json().catch(() => ({}))
       if (!res.ok || !saved.project?.id) {
@@ -666,12 +733,12 @@ export default function BuilderPage() {
   }
 
   const handleReset = () => {
-    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
+    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setColorPalette(''); setTypography(''); setReferenceUrl(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
-  if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
-  if (step === 8 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
-  if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
+  if (step === 10 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
+  if (step === 9 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
+  if (step === 8)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
@@ -718,15 +785,31 @@ export default function BuilderPage() {
         {step === 3 && (
           <StepPanel stepNum={3}>
             <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>LOCATION</Label>
+              <Label style={{ display: 'block', marginBottom: '1rem' }}>INDUSTRY</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Where are<br />you based?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>The AI writes copy that resonates with your local market.</p>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What kind of<br />business is this?</h2>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Novux uses this to choose a relevant page structure, content priorities and customer journey.</p>
             </div>
-            <Input autoFocus value={city} onChange={setCity} onKeyDown={e => e.key === 'Enter' && city && setStep(4)} placeholder="e.g. Lagos, London, Dubai, New York…" />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.625rem' }}>
+              {[
+                { value: 'restaurant', label: 'Food & restaurants', sub: 'Restaurants, cafés, bakeries and catering' },
+                { value: 'saas', label: 'Software & SaaS', sub: 'Apps, platforms and technology products' },
+                { value: 'agency', label: 'Creative agency', sub: 'Design, branding and marketing studios' },
+                { value: 'professional-services', label: 'Professional services', sub: 'Consultants, legal, finance and engineering' },
+                { value: 'ecommerce', label: 'Ecommerce & retail', sub: 'Online stores and product brands' },
+                { value: 'portfolio', label: 'Portfolio', sub: 'Creators, developers and independent professionals' },
+                { value: 'hospitality', label: 'Hospitality & travel', sub: 'Hotels, stays and travel experiences' },
+                { value: 'healthcare', label: 'Healthcare', sub: 'Clinics and health services' },
+                { value: 'education', label: 'Education', sub: 'Schools, courses and training' },
+                { value: 'real-estate', label: 'Real estate', sub: 'Property sales, rentals and management' },
+                { value: 'community', label: 'Community & nonprofit', sub: 'Foundations, charities and organisations' },
+                { value: 'local-business', label: 'Local services', sub: 'Repair, salons, trades and other services' },
+                { value: 'other', label: 'Something else', sub: 'A business outside these categories' },
+              ].map(opt => <SelectCard key={opt.value} label={opt.label} sub={opt.sub} active={selectedIndustry === opt.value} onClick={() => setSelectedIndustry(opt.value)} />)}
+            </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(2)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!city} onClick={() => setStep(4)}>Continue →</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!selectedIndustry} onClick={() => setStep(4)}>Continue →</Btn>
             </div>
           </StepPanel>
         )}
@@ -773,19 +856,56 @@ export default function BuilderPage() {
         {step === 6 && (
           <StepPanel stepNum={6}>
             <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>BRAND FEEL</Label>
+              <Label style={{ display: 'block', marginBottom: '1rem' }}>CREATIVE DIRECTION</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s your<br />brand feel?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Sets the visual tone — typography, color palette, motion style.</p>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Set the visual<br />direction.</h2>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Choose a starting point. Novux should interpret it for your business, not apply a generic theme.</p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-              {[
-                { label: 'Bold & powerful',          sub: 'Heavy type, strong contrast, energy' },
-                { label: 'Minimal & clean',          sub: 'Whitespace, restraint, clarity' },
-                { label: 'Elegant & premium',        sub: 'Refined, serif, considered luxury' },
-                { label: 'Playful & friendly',       sub: 'Warm, rounded, approachable' },
-                { label: 'Professional & corporate', sub: 'Trustworthy, structured, formal' },
-              ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={brandFeel === opt.label} onClick={() => setBrandFeel(opt.label)} />)}
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>VISUAL CHARACTER</Label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                {[
+                  { label: 'Bold & powerful', sub: 'Confident scale, strong contrast and energy' },
+                  { label: 'Minimal & clean', sub: 'Whitespace, restraint and precise hierarchy' },
+                  { label: 'Editorial & refined', sub: 'Expressive typography and magazine-like composition' },
+                  { label: 'Elegant & premium', sub: 'Considered detail, rich materials and restraint' },
+                  { label: 'Playful & friendly', sub: 'Warm shapes, approachable language and colour' },
+                  { label: 'Professional & precise', sub: 'Clear structure, credibility and focus' },
+                ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={brandFeel === opt.label} onClick={() => setBrandFeel(opt.label)} />)}
+              </div>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>COLOUR PALETTE</Label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                {[
+                  { label: 'Neutral & understated', sub: 'Warm whites, charcoal and subtle accents' },
+                  { label: 'Dark & high contrast', sub: 'Deep surfaces with a deliberate bright accent' },
+                  { label: 'Earthy & natural', sub: 'Grounded greens, clay and warm neutrals' },
+                  { label: 'Vibrant & expressive', sub: 'Distinctive colour with controlled contrast' },
+                  { label: 'Let Novux decide', sub: 'Choose a palette that fits the business and audience' },
+                ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={colorPalette === opt.label} onClick={() => setColorPalette(opt.label)} />)}
+              </div>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>TYPOGRAPHY DIRECTION</Label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                {[
+                  { label: 'Modern sans-serif', sub: 'Direct, contemporary and highly readable' },
+                  { label: 'Editorial serif', sub: 'Expressive headlines with a publication feel' },
+                  { label: 'Distinctive pairing', sub: 'A purposeful display and body-font combination' },
+                  { label: 'Let Novux decide', sub: 'Choose type that supports the visual concept' },
+                ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={typography === opt.label} onClick={() => setTypography(opt.label)} />)}
+              </div>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>REFERENCE WEBSITE (OPTIONAL)</Label>
+              <Input value={referenceUrl} onChange={setReferenceUrl} placeholder="https://example.com" />
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.75rem', lineHeight: 1.5, marginTop: '0.5rem' }}>Use this as visual inspiration only. Novux must not copy its layout, text or branding.</p>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>LOCATION (OPTIONAL)</Label>
+              <Input value={city} onChange={setCity} placeholder="City, region or country. Leave blank for a global business." />
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.75rem', lineHeight: 1.5, marginTop: '0.5rem' }}>Only add a location if it matters to your customers or service area.</p>
             </div>
             {isError && (
               <div style={{ padding: '0.875rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.06)', border: '1px solid rgba(255,77,77,0.18)', borderRadius: '10px' }}>
@@ -794,8 +914,72 @@ export default function BuilderPage() {
             )}
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(5)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel} onClick={handleGenerate}>Generate website ✦</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel || !colorPalette || !typography} onClick={() => setStep(7)}>Review website brief →</Btn>
             </div>
+          </StepPanel>
+        )}
+        {step === 7 && (
+          <StepPanel stepNum={7}>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '1rem' }}>YOUR WEBSITE BRIEF</Label>
+              <Rule style={{ marginBottom: '1.75rem' }} />
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Review the plan<br />before we build.</h2>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Check the information Novux will use. Go back to any step to change it. Generation starts only after you confirm.</p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+              {[
+                { label: 'BUSINESS', value: businessName, detail: offering, back: 1 },
+                { label: 'INDUSTRY', value: selectedIndustry.replace(/-/g, ' '), detail: 'Used to shape the page structure and customer journey', back: 3 },
+                { label: 'AUDIENCE', value: targetCustomer, detail: city ? `Location focus: ${city}` : 'No location constraint supplied', back: 4 },
+                { label: 'PRIMARY GOAL', value: goal, detail: 'Used to prioritise the main call to action', back: 5 },
+                { label: 'VISUAL CHARACTER', value: brandFeel, detail: `Palette: ${colorPalette}`, back: 6 },
+                { label: 'TYPOGRAPHY', value: typography, detail: referenceUrl ? `Reference: ${referenceUrl}` : 'No reference website supplied', back: 6 },
+              ].map(item => (
+                <div key={item.label} style={{ padding: '1.1rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '10px', minWidth: 0 }}>
+                  <Label style={{ display: 'block', marginBottom: '0.65rem' }}>{item.label}</Label>
+                  <p style={{ fontFamily: 'var(--f-body)', color: 'var(--text)', fontWeight: 600, fontSize: '0.95rem', textTransform: 'capitalize', overflowWrap: 'anywhere' }}>{item.value}</p>
+                  {item.detail && <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.78rem', lineHeight: 1.5, marginTop: '0.45rem', overflowWrap: 'anywhere' }}>{item.detail}</p>}
+                  <button onClick={() => setStep(item.back)} style={{ marginTop: '0.8rem', padding: 0, border: 0, background: 'none', color: 'var(--accent)', fontFamily: 'var(--f-body)', fontSize: '0.75rem', cursor: 'pointer' }}>Edit this →</button>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ padding: '1.25rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px' }}>
+              <Label style={{ display: 'block', marginBottom: '0.85rem' }}>PROPOSED PAGE STRUCTURE</Label>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.8rem', lineHeight: 1.5, marginBottom: '1rem' }}>A starting structure based on your industry. Novux can adapt the order or remove sections when the brief calls for it.</p>
+              {({
+                restaurant: ['Hero and restaurant identity', 'Menu highlights', 'Story and point of view', 'Dining experience', 'Visit and reservations'],
+                saas: ['Product introduction', 'Problem and solution', 'Product showcase', 'Capabilities and use cases', 'Pricing or getting started', 'Frequently asked questions'],
+                agency: ['Agency introduction', 'Selected work', 'Creative approach', 'Services', 'Project enquiry'],
+                'professional-services': ['Expertise introduction', 'Areas of expertise', 'Engagement approach', 'Credentials supplied by you', 'Consultation enquiry'],
+                ecommerce: ['Featured collection', 'Collections', 'Featured products', 'Brand story', 'Buying information'],
+                portfolio: ['Personal introduction', 'Selected work', 'Capabilities', 'About', 'Contact'],
+                hospitality: ['Destination introduction', 'Rooms or experiences', 'Amenities', 'Location', 'Booking enquiry'],
+                healthcare: ['Care introduction', 'Services', 'Care process', 'Team or facility', 'Appointments'],
+                education: ['Learning offer', 'Programmes', 'Learning approach', 'Verified outcomes', 'Enrolment'],
+                'real-estate': ['Property introduction', 'Listings', 'Services', 'Market approach', 'Property enquiry'],
+                community: ['Mission', 'Programmes and work', 'Evidence-backed impact', 'Ways to participate', 'Contact'],
+                'local-business': ['Local service introduction', 'Services', 'Why choose this business', 'How it works', 'Visit or contact'],
+                other: ['Offer introduction', 'Products or services', 'Approach', 'Useful details', 'Next step'],
+              } as Record<string, string[]>)[selectedIndustry]?.map((section, index) => (
+                <div key={section} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.65rem 0', borderTop: '1px solid var(--border)' }}>
+                  <span style={{ fontFamily: 'var(--f-label)', color: 'var(--accent)', fontSize: '0.85rem' }}>{String(index + 1).padStart(2, '0')}</span>
+                  <span style={{ fontFamily: 'var(--f-body)', color: 'var(--text)', fontSize: '0.85rem' }}>{section}</span>
+                </div>
+              ))}
+            </div>
+
+            {isError && (
+              <div style={{ padding: '0.875rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.06)', border: '1px solid rgba(255,77,77,0.18)', borderRadius: '10px' }}>
+                <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.825rem', color: 'var(--danger)' }}>{errorMessage || 'Generation failed. Review the brief and try again.'}</p>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(6)}>← Edit brief</Btn>
+              <Btn variant="accent" size="lg" fullWidth onClick={handleGenerate}>Confirm and generate ✦</Btn>
+            </div>
+            <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.72rem', lineHeight: 1.5, textAlign: 'center' }}>Generation uses one of your available website generations. The reference website is treated as broad inspiration only and is not copied.</p>
           </StepPanel>
         )}
       </main>

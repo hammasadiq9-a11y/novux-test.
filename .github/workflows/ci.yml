@@ -2,9 +2,9 @@ name: Novux checks
 
 on:
   pull_request:
-    branches: [main, fix/security-hardening]
+    branches: [main, fix/security-hardening, feature/generation-engine-v2]
   push:
-    branches: [fix/security-hardening, feature/generation-engine-v2]
+    branches: [fix/security-hardening, feature/generation-engine-v2, feature/professional-builder-studio]
 
 permissions:
   contents: read
