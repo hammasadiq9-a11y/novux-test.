@@ -33,7 +33,7 @@ test('respects explicit industry selections from the builder', () => {
   for (const industry of industries) {
     const blueprint = buildDesignBlueprint({
       businessName: 'Test business',
-      template: industry,
+      industry,
       offering: 'A general business offering',
     })
     assert.equal(blueprint.industry, industry)
