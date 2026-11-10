@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -29,6 +29,7 @@ async function ensureProject(slug: string): Promise<{ ok: boolean; error?: strin
   // Check if project already exists
   const check = await fetch(`${CF_BASE}/pages/projects/${slug}`, {
     headers: cfHeaders(),
+    signal: AbortSignal.timeout(20_000),
   })
 
   if (check.ok) return { ok: true } // already exists
@@ -41,6 +42,7 @@ async function ensureProject(slug: string): Promise<{ ok: boolean; error?: strin
       name:              slug,
       production_branch: 'main',
     }),
+    signal: AbortSignal.timeout(20_000),
   })
 
   if (!create.ok) {
@@ -76,14 +78,18 @@ export async function POST(req: NextRequest) {
     if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
     if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
     if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to deploy websites.' }, { status: 403 })
-    if (!rateLimit(`deploy:${user.id}`, 5, 60_000)) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
-    const body = await req.json().catch(() => null)
+    if (!(await rateLimitAsync(`deploy:${user.id}`, 5, 60_000))) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
+    const parsedBody = await readJsonBody(req, 650_000)
+    if (!parsedBody.ok) {
+      return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
+    }
+    const body = parsedBody.value as Record<string, unknown>
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
     const { html, projectId } = body
 
-    if (!validateHtml(html) || typeof projectId !== 'string' || !projectId.trim()) {
+    if (!validateHtml(html) || typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
       return NextResponse.json({ error: 'A valid projectId and html are required' }, { status: 400 })
     }
 
@@ -185,6 +191,7 @@ async function deployDirect(slug: string, html: string): Promise<{ ok: boolean; 
         method:  'POST',
         headers: { 'Authorization': `Bearer ${CF_TOKEN}` },
         body:    form,
+        signal: AbortSignal.timeout(45_000),
       },
     )
 

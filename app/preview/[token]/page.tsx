@@ -1,6 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
 
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+export const metadata = { robots: { index: false, follow: false } }
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -8,6 +12,8 @@ const supabase = createClient(
 
 export default async function PreviewPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
+  if (!/^[a-f0-9]{48}$/i.test(token)) notFound()
+
   const { data: project } = await supabase
     .from('projects')
     .select('name, html, preview_expires_at')
@@ -47,7 +53,8 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
       <iframe
         title={project.name}
         srcDoc={project.html}
-        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+        sandbox="allow-scripts allow-forms"
+        referrerPolicy="no-referrer"
         style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 'none', zIndex: 1 }}
       />
     </>

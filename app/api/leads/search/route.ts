@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, rateLimitAsync, validateText, readJsonBody } from '@/lib/server-auth'
 
 type GoogleReview = {
   authorAttribution?: { displayName?: string }
@@ -32,14 +32,21 @@ export async function POST(req: NextRequest) {
   if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to search for leads.' }, { status: 403 })
-  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) {
+  if (!(await rateLimitAsync('leads:' + user.id, 10, 60_000))) {
     return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
   }
 
-  const body = await req.json().catch(() => null)
-  const query = typeof body?.query === 'string' ? body.query.trim().slice(0, 120) : ''
-  const location = typeof body?.location === 'string' ? body.location.trim().slice(0, 120) : ''
-  if (!query || !location) {
+  const parsedBody = await readJsonBody(req, 8_000)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
+  }
+  const body = parsedBody.value as Record<string, unknown>
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+  }
+  const query = body.query
+  const location = body.location
+  if (!validateText(query, 120) || !validateText(location, 120)) {
     return NextResponse.json({ error: 'query and location are required' }, { status: 400 })
   }
 
@@ -47,10 +54,11 @@ export async function POST(req: NextRequest) {
   if (!key) return NextResponse.json({ error: 'Lead search is not configured' }, { status: 503 })
 
   try {
-    const res = await fetch(`https://places.googleapis.com/v1/places:searchText?key=${encodeURIComponent(key)}`, {
+    const res = await fetch(`https://places.googleapis.com/v1/places:searchText`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'X-Goog-Api-Key': key,
         'X-Goog-FieldMask': [
           'places.id',
           'places.displayName',
@@ -68,6 +76,7 @@ export async function POST(req: NextRequest) {
         ].join(','),
       },
       body: JSON.stringify({ textQuery: `${query} in ${location}`, pageSize: 10 }),
+      signal: AbortSignal.timeout(20_000),
     })
 
     if (!res.ok) {

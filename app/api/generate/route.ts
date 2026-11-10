@@ -1,66 +1,77 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getAdminClient, requireUser, rateLimitAsync, validateText, validateHtml, readJsonBody } from '@/lib/server-auth'
+
+const MAX_BODY_BYTES = 40_000
+const MAX_REVIEWS = 10
 
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => null)
+  const parsedBody = await readJsonBody(req, MAX_BODY_BYTES)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
+  }
+  const body = parsedBody.value as Record<string, unknown>
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
 
   const {
-    businessName,
-    offering,
-    targetCustomer,
-    goal,
-    brandFeel,
-    template,
-    businessDescription,
-    city,
-    reviews,
+    businessName, offering, targetCustomer, goal, brandFeel, template,
+    businessDescription, city, reviews,
   } = body
 
-  if (typeof businessName !== 'string' || !businessName.trim() || businessName.length > 120) {
-    return NextResponse.json({ error: 'businessName is required' }, { status: 400 })
+  if (!validateText(businessName, 120)) {
+    return NextResponse.json({ error: 'A valid businessName is required' }, { status: 400 })
   }
 
-  // ─── Plan limits ──────────────────────────────────────────────────────────────
-  const authHeader = req.headers.get('authorization')
-  const token      = authHeader?.replace('Bearer ', '')
-
-  if (!token) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const optionalFields: Array<[unknown, number]> = [
+    [offering, 1_000], [targetCustomer, 500], [goal, 300],
+    [brandFeel, 120], [template, 80], [businessDescription, 3_000], [city, 120],
+  ]
+  if (optionalFields.some(([value, max]) =>
+    value != null && (typeof value !== 'string' || value.length > max)
+  )) {
+    return NextResponse.json({ error: 'One or more generation fields are invalid' }, { status: 400 })
   }
 
-  const { createClient } = await import('@supabase/supabase-js')
-  const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  )
-
-  const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token)
-  if (authError || !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (reviews != null && (
+    !Array.isArray(reviews) ||
+    reviews.length > MAX_REVIEWS ||
+    reviews.some((review: unknown) => {
+      if (!review || typeof review !== 'object' || Array.isArray(review)) return true
+      const item = review as { author?: unknown; rating?: unknown; text?: unknown }
+      return !validateText(item.author, 80) ||
+        typeof item.rating !== 'number' || !Number.isFinite(item.rating) || item.rating < 1 || item.rating > 5 ||
+        !validateText(item.text, 1_000)
+    })
+  )) {
+    return NextResponse.json({ error: 'Reviews must contain up to 10 valid customer reviews' }, { status: 400 })
   }
 
-  const { data: profile } = await supabaseAdmin
+  const user = await requireUser(req)
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const supabaseAdmin = getAdminClient()
+  const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
-    .select('plan, generations_used')
+    .select('plan')
     .eq('id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (!profile) {
-    return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+  if (profileError) {
+    console.error('Generation profile lookup failed:', profileError)
+    return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   }
-
+  if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') {
     return NextResponse.json({ error: 'This account is not allowed to generate websites.' }, { status: 403 })
   }
-
-  if (profile.plan === 'free' && (profile.generations_used ?? 0) >= 3) {
-    return NextResponse.json({ error: 'limit_reached', message: 'You have used all 3 free generations. Upgrade to Pro for unlimited.' }, { status: 403 })
+  if (!['free', 'pro', 'agency'].includes(profile.plan ?? 'free')) {
+    return NextResponse.json({ error: 'This account does not have an active generation plan.' }, { status: 403 })
   }
 
-  // Usage is recorded only after the AI returns a usable website.
-  // ─────────────────────────────────────────────────────────────────────────────
+  if (!(await rateLimitAsync('generate:' + user.id, 5, 60_000))) {
+    return NextResponse.json({ error: 'Too many generation requests. Please wait before trying again.' }, { status: 429 })
+  }
 
   const state = {
     brief: {
@@ -482,13 +493,36 @@ This must be a completely unique design — not a template, not generic. Built s
 
 Every section must have its data-section attribute. Start with <!DOCTYPE html> and nothing else.`
 
-  try {
-    const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey) {
-      console.error('GEMINI_API_KEY is not configured')
-      return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
-    }
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) {
+    console.error('GEMINI_API_KEY is not configured')
+    return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
+  }
 
+  const { data: reserved, error: reservationError } = await supabaseAdmin.rpc('reserve_generation_slot', {
+    p_user_id: user.id,
+    p_free_limit: 3,
+  })
+  if (reservationError) {
+    console.error('Generation quota reservation failed:', reservationError)
+    return NextResponse.json({ error: 'Generation quota service is unavailable' }, { status: 503 })
+  }
+  if (reserved !== true) {
+    return NextResponse.json({
+      error: 'limit_reached',
+      message: 'You have used all 3 free generations. Upgrade to Pro for more.',
+    }, { status: 403 })
+  }
+
+  let reservationHeld = true
+  const releaseReservation = async () => {
+    if (!reservationHeld) return
+    reservationHeld = false
+    const { error } = await supabaseAdmin.rpc('release_generation_slot', { p_user_id: user.id })
+    if (error) console.error('Could not release failed generation reservation:', error)
+  }
+
+  try {
     const response = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       {
@@ -497,6 +531,7 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey,
         },
+        signal: AbortSignal.timeout(60_000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -507,6 +542,7 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
 
     if (!response.ok) {
       console.error('Gemini generation error:', response.status, await response.text())
+      await releaseReservation()
       return NextResponse.json({ error: 'Generation failed' }, { status: 502 })
     }
 
@@ -516,24 +552,16 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
       .join('') ?? ''
     const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
 
-    if (!clean || !/<html[\s>]/i.test(clean) || !/<body[\s>]/i.test(clean)) {
+    if (!validateHtml(clean, 600_000)) {
+      await releaseReservation()
       return NextResponse.json({ error: 'Gemini returned invalid or empty HTML' }, { status: 502 })
     }
 
-    const { error: usageError } = await supabaseAdmin
-      .from('profiles')
-      .update({ generations_used: (profile.generations_used ?? 0) + 1 })
-      .eq('id', user.id)
-
-    if (usageError) {
-      // Preserve the generated website even if metering fails; never discard paid-for model output.
-      console.error('Generation usage update failed:', usageError)
-      return NextResponse.json({ html: clean, state, usageWarning: 'Usage could not be recorded. Contact support if this repeats.' })
-    }
-
+    reservationHeld = false
     return NextResponse.json({ html: clean, state })
 
   } catch (err) {
+    await releaseReservation()
     console.error('Route error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

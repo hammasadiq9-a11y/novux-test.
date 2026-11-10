@@ -1,19 +1,44 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
-import { getAdminClient, requireUser, validateHtml, validateText } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const supabase = getAdminClient()
 
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .maybeSingle()
+  if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
+  if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+  if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to save projects.' }, { status: 403 })
 
-  const body = await req.json().catch(() => null)
-  if (!body || !validateText(body.name, 120) || !validateHtml(body.html)) {
+  if (!(await rateLimitAsync('save-project:' + user.id, 20, 60_000))) {
+    return NextResponse.json({ error: 'Too many project save requests' }, { status: 429 })
+  }
+  const parsedBody = await readJsonBody(req, 650_000)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
+  }
+  const body = parsedBody.value as Record<string, unknown>
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !validateText(body.name, 120) || !validateHtml(body.html)) {
     return NextResponse.json({ error: 'Invalid project payload' }, { status: 400 })
   }
 
   const { name, template, html, state, city, offering, targetCustomer, goal, brandFeel } = body
+  const optionalTextFields: Array<[unknown, number]> = [
+    [template, 80], [city, 120], [offering, 1_000],
+    [targetCustomer, 500], [goal, 200], [brandFeel, 200],
+  ]
+  if (optionalTextFields.some(([value, max]) => value != null && (typeof value !== 'string' || value.length > max))) {
+    return NextResponse.json({ error: 'One or more project fields are invalid' }, { status: 400 })
+  }
+  if (state != null && (typeof state !== 'object' || Array.isArray(state) || JSON.stringify(state).length > 50_000)) {
+    return NextResponse.json({ error: 'Project state is invalid or too large' }, { status: 400 })
+  }
   const preview_token = randomBytes(24).toString('hex')
 
   const { data, error } = await supabase.from('projects').insert({

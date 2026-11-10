@@ -145,11 +145,11 @@ export default function OnboardingPage() {
               Welcome{userName ? `, ${userName}` : ''}.
             </h2>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '1rem', color: 'rgba(255,255,255,0.45)', lineHeight: 1.7, marginBottom: '2.5rem' }}>
-              You just unlocked the fastest way to build websites for real businesses. Let's set you up in 60 seconds.
+              You just unlocked the fastest way to build websites for real businesses. Let&apos;s set you up in 60 seconds.
             </p>
             <button onClick={() => animateNext(() => setCurrentStep(1))}
               style={{ width: '100%', padding: '1rem', backgroundColor: '#C8FF00', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: 'pointer', letterSpacing: '-0.01em' }}>
-              Let's go →
+              Let&apos;s go →
             </button>
           </div>
         )}
@@ -188,13 +188,13 @@ export default function OnboardingPage() {
               ✦
             </div>
             <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: 'clamp(1.75rem,5vw,2.25rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '1rem' }}>
-              You're all set.
+              You&apos;re all set.
             </h2>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.95rem', color: 'rgba(255,255,255,0.4)', lineHeight: 1.7, marginBottom: '2rem' }}>
               Your dashboard is ready. Build your first site in under 2 minutes.
             </p>
             <div style={{ backgroundColor: '#1a1a1a', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '14px', padding: '1.25rem', marginBottom: '2rem', textAlign: 'left' }}>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginBottom: '0.875rem' }}>What's waiting for you</p>
+              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginBottom: '0.875rem' }}>What&apos;s waiting for you</p>
               {[
                 '✦ AI site generator — 2 unique variations per brief',
                 '🔍 Lead Finder — find businesses with no website',

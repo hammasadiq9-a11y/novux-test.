@@ -100,7 +100,7 @@ function ReviewsPanel({ reviews }: { reviews: Review[] }) {
             <Stars rating={r.rating} />
           </div>
           <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.775rem', color: 'var(--muted)', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            "{r.text}"
+            &quot;{r.text}&quot;
           </p>
         </div>
       ))}
@@ -380,9 +380,25 @@ export default function LeadFinderPage() {
   }
 
   const handleStatusChange = async (lead: Lead, status: string) => {
-    setLeads(prev => prev.map(l => l.place_id === lead.place_id ? { ...l, lead_status: status } : l))
     if (!lead.id) return
-    await supabase.from('leads').update({ lead_status: status }).eq('id', lead.id)
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.user) {
+      setError('Please sign in again before updating a saved lead.')
+      return
+    }
+
+    const previousStatus = lead.lead_status
+    setLeads(prev => prev.map(l => l.place_id === lead.place_id ? { ...l, lead_status: status } : l))
+    const { error: updateError } = await supabase
+      .from('leads')
+      .update({ lead_status: status })
+      .eq('id', lead.id)
+      .eq('user_id', session.user.id)
+
+    if (updateError) {
+      setLeads(prev => prev.map(l => l.place_id === lead.place_id ? { ...l, lead_status: previousStatus } : l))
+      setError('Could not update this saved lead. Please try again.')
+    }
   }
 
   const exportCSV = () => {
@@ -573,7 +589,7 @@ export default function LeadFinderPage() {
             <p style={{ fontFamily: 'var(--f-label)', fontSize: '4rem', color: 'var(--border2)', marginBottom: '1rem' }}>⌕</p>
             <p style={{ fontFamily: 'var(--f-display)', fontWeight: 700, fontSize: '1.25rem', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Ready to find leads</p>
             <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.875rem' }}>
-              Enter a business type and city above. We'll pull real Google data including reviews.
+              Enter a business type and city above. We&apos;ll pull real Google data including reviews.
             </p>
           </div>
         )}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, validateText, rateLimit } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 
 const MAX_HTML = 600_000
 const MAX_REQUEST = 2_000
@@ -15,12 +15,26 @@ export async function POST(req: NextRequest) {
   if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
-  if (!rateLimit(`revise:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
+  if (!(await rateLimitAsync(`revise:${user.id}`, 10, 60_000))) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
 
-  const body = await req.json().catch(() => null)
+  const parsedBody = await readJsonBody(req, 650_000)
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
+  }
+  const body = parsedBody.value as Record<string, unknown>
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+  }
   const currentCode = body?.currentCode
   const revisionRequest = body?.revisionRequest
-  const history = Array.isArray(body?.history) ? body.history.slice(-8) : []
+  const history = Array.isArray(body?.history)
+    ? body.history.slice(-8).filter((item: unknown): item is { role: 'user' | 'assistant'; content: string } =>
+        !!item && typeof item === 'object' &&
+        ((item as { role?: unknown }).role === 'user' || (item as { role?: unknown }).role === 'assistant') &&
+        typeof (item as { content?: unknown }).content === 'string' &&
+        ((item as { content: string }).content.length <= 8_000)
+      )
+    : []
 
   if (!validateHtml(currentCode, MAX_HTML) || !validateText(revisionRequest, MAX_REQUEST)) {
     return NextResponse.json({ error: 'Invalid revision payload' }, { status: 400 })
@@ -69,6 +83,7 @@ RULES:
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey,
         },
+        signal: AbortSignal.timeout(60_000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
