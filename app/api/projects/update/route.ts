@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, validateHtml, readJsonBody, rateLimitAsync } from '@/lib/server-auth'
+import { auditGeneratedHtml, hasCriticalGenerationSafetyFailures } from '@/lib/generation/engine'
 
 const supabase = getAdminClient()
 
@@ -40,6 +41,14 @@ export async function POST(req: NextRequest) {
 
   if (state != null && (typeof state !== 'object' || Array.isArray(state) || JSON.stringify(state).length > 50_000)) {
     return NextResponse.json({ error: 'Project state is invalid or too large' }, { status: 400 })
+  }
+
+  const qualityAudit = auditGeneratedHtml(html)
+  if (qualityAudit.score < 55 || hasCriticalGenerationSafetyFailures(qualityAudit)) {
+    return NextResponse.json({
+      error: 'Website changes did not pass the required structure and safety checks.',
+      qualityWarnings: qualityAudit.warnings,
+    }, { status: 400 })
   }
 
   const updates: Record<string, unknown> = { html }
