@@ -584,6 +584,7 @@ export default function BuilderPage() {
 
   const [step,           setStep]           = useState(() => searchParams.get('business_name') ? 2 : 1)
   const [businessName,   setBusinessName]   = useState(searchParams.get('business_name') ?? '')
+  const [selectedIndustry, setSelectedIndustry] = useState('')
   const [offering,       setOffering]       = useState('')
   const [city,           setCity]           = useState(searchParams.get('city') ?? '')
   const reviews = (searchParams.get('reviews') ?? '').slice(0, 12000)
@@ -611,7 +612,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, reviews }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template: selectedIndustry || template, reviews }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -649,7 +650,7 @@ export default function BuilderPage() {
       const res = await fetch('/api/projects/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
+        body: JSON.stringify({ name: businessName, city, template: selectedIndustry || template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
       })
       const saved = await res.json().catch(() => ({}))
       if (!res.ok || !saved.project?.id) {
@@ -666,7 +667,7 @@ export default function BuilderPage() {
   }
 
   const handleReset = () => {
-    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
+    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
   if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
@@ -718,15 +719,31 @@ export default function BuilderPage() {
         {step === 3 && (
           <StepPanel stepNum={3}>
             <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>LOCATION</Label>
+              <Label style={{ display: 'block', marginBottom: '1rem' }}>INDUSTRY</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Where are<br />you based?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>The AI writes copy that resonates with your local market.</p>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What kind of<br />business is this?</h2>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Novux uses this to choose a relevant page structure, content priorities and customer journey.</p>
             </div>
-            <Input autoFocus value={city} onChange={setCity} onKeyDown={e => e.key === 'Enter' && city && setStep(4)} placeholder="e.g. Lagos, London, Dubai, New York…" />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.625rem' }}>
+              {[
+                { value: 'restaurant', label: 'Food & restaurants', sub: 'Restaurants, cafés, bakeries and catering' },
+                { value: 'saas', label: 'Software & SaaS', sub: 'Apps, platforms and technology products' },
+                { value: 'agency', label: 'Creative agency', sub: 'Design, branding and marketing studios' },
+                { value: 'professional-services', label: 'Professional services', sub: 'Consultants, legal, finance and engineering' },
+                { value: 'ecommerce', label: 'Ecommerce & retail', sub: 'Online stores and product brands' },
+                { value: 'portfolio', label: 'Portfolio', sub: 'Creators, developers and independent professionals' },
+                { value: 'hospitality', label: 'Hospitality & travel', sub: 'Hotels, stays and travel experiences' },
+                { value: 'healthcare', label: 'Healthcare', sub: 'Clinics and health services' },
+                { value: 'education', label: 'Education', sub: 'Schools, courses and training' },
+                { value: 'real-estate', label: 'Real estate', sub: 'Property sales, rentals and management' },
+                { value: 'community', label: 'Community & nonprofit', sub: 'Foundations, charities and organisations' },
+                { value: 'local-business', label: 'Local services', sub: 'Repair, salons, trades and other services' },
+                { value: 'other', label: 'Something else', sub: 'A business outside these categories' },
+              ].map(opt => <SelectCard key={opt.value} label={opt.label} sub={opt.sub} active={selectedIndustry === opt.value} onClick={() => setSelectedIndustry(opt.value)} />)}
+            </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(2)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!city} onClick={() => setStep(4)}>Continue →</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!selectedIndustry} onClick={() => setStep(4)}>Continue →</Btn>
             </div>
           </StepPanel>
         )}
@@ -786,6 +803,11 @@ export default function BuilderPage() {
                 { label: 'Playful & friendly',       sub: 'Warm, rounded, approachable' },
                 { label: 'Professional & corporate', sub: 'Trustworthy, structured, formal' },
               ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={brandFeel === opt.label} onClick={() => setBrandFeel(opt.label)} />)}
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>LOCATION (OPTIONAL)</Label>
+              <Input value={city} onChange={setCity} placeholder="City, region or country. Leave blank for a global business." />
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.75rem', lineHeight: 1.5, marginTop: '0.5rem' }}>Only add a location if it matters to your customers or service area.</p>
             </div>
             {isError && (
               <div style={{ padding: '0.875rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.06)', border: '1px solid rgba(255,77,77,0.18)', borderRadius: '10px' }}>
