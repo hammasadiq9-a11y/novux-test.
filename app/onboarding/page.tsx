@@ -48,6 +48,7 @@ export default function OnboardingPage() {
   const [answers,     setAnswers]     = useState<Record<string, string>>({})
   const [loading,     setLoading]     = useState(true)
   const [saving,      setSaving]      = useState(false)
+  const [finishError, setFinishError] = useState('')
 
   useEffect(() => {
     async function init() {
@@ -88,8 +89,6 @@ export default function OnboardingPage() {
     setAnswers(prev => ({ ...prev, [stepId]: value }))
     animateNext(() => setCurrentStep(prev => prev + 1))
   }
-
-  const [finishError, setFinishError] = useState('')
 
   const handleFinish = async () => {
     if (saving) return
