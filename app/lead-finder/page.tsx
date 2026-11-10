@@ -487,7 +487,7 @@ export default function LeadFinderPage() {
           <button
             onClick={handleSearch}
             disabled={loading || !businessType || !city}
-            style={{ fontFamily: 'var(--f-body)', fontWeight: 700, fontSize: '0.9rem', backgroundColor: loading || !businessType || !city ? 'rgba(232,255,71,0.25)' : 'var(--accent)', color: '#000', border: 'none', borderRadius: '10px', padding: '0.875rem 2rem', cursor: loading ? 'wait' : 'pointer', whiteSpace: 'nowrap', transition: 'background 200ms, opacity 200ms' }}
+            style={{ fontFamily: 'var(--f-body)', fontWeight: 700, fontSize: '0.9rem', backgroundColor: loading || !businessType || !city ? 'rgba(139,124,255,0.25)' : 'var(--accent)', color: '#000', border: 'none', borderRadius: '10px', padding: '0.875rem 2rem', cursor: loading ? 'wait' : 'pointer', whiteSpace: 'nowrap', transition: 'background 200ms, opacity 200ms' }}
           >
             {loading ? 'Searching…' : 'Search ✦'}
           </button>
