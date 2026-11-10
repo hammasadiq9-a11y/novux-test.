@@ -591,6 +591,9 @@ export default function BuilderPage() {
   const [targetCustomer, setTargetCustomer] = useState('')
   const [goal,           setGoal]           = useState('')
   const [brandFeel,      setBrandFeel]      = useState('')
+  const [colorPalette,   setColorPalette]   = useState('')
+  const [typography,     setTypography]     = useState('')
+  const [referenceUrl,   setReferenceUrl]   = useState('')
   const [variations,     setVariations]     = useState<string[]>([])
   const [generatedCode,  setGeneratedCode]  = useState('')
   const [currentState,   setCurrentState]   = useState<object | null>(null)
@@ -612,7 +615,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, industry: selectedIndustry, reviews }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl, template, industry: selectedIndustry, reviews }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -650,7 +653,7 @@ export default function BuilderPage() {
       const res = await fetch('/api/projects/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
+        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl }),
       })
       const saved = await res.json().catch(() => ({}))
       if (!res.ok || !saved.project?.id) {
@@ -667,7 +670,7 @@ export default function BuilderPage() {
   }
 
   const handleReset = () => {
-    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
+    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setColorPalette(''); setTypography(''); setReferenceUrl(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
   if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
@@ -790,19 +793,51 @@ export default function BuilderPage() {
         {step === 6 && (
           <StepPanel stepNum={6}>
             <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>BRAND FEEL</Label>
+              <Label style={{ display: 'block', marginBottom: '1rem' }}>CREATIVE DIRECTION</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s your<br />brand feel?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Sets the visual tone — typography, color palette, motion style.</p>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Set the visual<br />direction.</h2>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Choose a starting point. Novux should interpret it for your business, not apply a generic theme.</p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-              {[
-                { label: 'Bold & powerful',          sub: 'Heavy type, strong contrast, energy' },
-                { label: 'Minimal & clean',          sub: 'Whitespace, restraint, clarity' },
-                { label: 'Elegant & premium',        sub: 'Refined, serif, considered luxury' },
-                { label: 'Playful & friendly',       sub: 'Warm, rounded, approachable' },
-                { label: 'Professional & corporate', sub: 'Trustworthy, structured, formal' },
-              ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={brandFeel === opt.label} onClick={() => setBrandFeel(opt.label)} />)}
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>VISUAL CHARACTER</Label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                {[
+                  { label: 'Bold & powerful', sub: 'Confident scale, strong contrast and energy' },
+                  { label: 'Minimal & clean', sub: 'Whitespace, restraint and precise hierarchy' },
+                  { label: 'Editorial & refined', sub: 'Expressive typography and magazine-like composition' },
+                  { label: 'Elegant & premium', sub: 'Considered detail, rich materials and restraint' },
+                  { label: 'Playful & friendly', sub: 'Warm shapes, approachable language and colour' },
+                  { label: 'Professional & precise', sub: 'Clear structure, credibility and focus' },
+                ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={brandFeel === opt.label} onClick={() => setBrandFeel(opt.label)} />)}
+              </div>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>COLOUR PALETTE</Label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                {[
+                  { label: 'Neutral & understated', sub: 'Warm whites, charcoal and subtle accents' },
+                  { label: 'Dark & high contrast', sub: 'Deep surfaces with a deliberate bright accent' },
+                  { label: 'Earthy & natural', sub: 'Grounded greens, clay and warm neutrals' },
+                  { label: 'Vibrant & expressive', sub: 'Distinctive colour with controlled contrast' },
+                  { label: 'Let Novux decide', sub: 'Choose a palette that fits the business and audience' },
+                ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={colorPalette === opt.label} onClick={() => setColorPalette(opt.label)} />)}
+              </div>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>TYPOGRAPHY DIRECTION</Label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+                {[
+                  { label: 'Modern sans-serif', sub: 'Direct, contemporary and highly readable' },
+                  { label: 'Editorial serif', sub: 'Expressive headlines with a publication feel' },
+                  { label: 'Distinctive pairing', sub: 'A purposeful display and body-font combination' },
+                  { label: 'Let Novux decide', sub: 'Choose type that supports the visual concept' },
+                ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={typography === opt.label} onClick={() => setTypography(opt.label)} />)}
+              </div>
+            </div>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '0.75rem' }}>REFERENCE WEBSITE (OPTIONAL)</Label>
+              <Input value={referenceUrl} onChange={setReferenceUrl} placeholder="https://example.com" />
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.75rem', lineHeight: 1.5, marginTop: '0.5rem' }}>Use this as visual inspiration only. Novux must not copy its layout, text or branding.</p>
             </div>
             <div>
               <Label style={{ display: 'block', marginBottom: '0.75rem' }}>LOCATION (OPTIONAL)</Label>
@@ -816,7 +851,7 @@ export default function BuilderPage() {
             )}
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(5)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel} onClick={handleGenerate}>Generate website ✦</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel || !colorPalette || !typography} onClick={handleGenerate}>Generate website ✦</Btn>
             </div>
           </StepPanel>
         )}
