@@ -105,7 +105,7 @@ function StatTile({ label, value, sub, accent = false }: { label: string; value:
 }
 
 // ─── User row ─────────────────────────────────────────────────────────────────
-function UserRow({ user, onBanToggle }: { user: User; onBanToggle: (id: string) => void }) {
+function UserRow({ user, onBanToggle, busy = false }: { user: User; onBanToggle: (id: string) => void; busy?: boolean }) {
   const planColor = { free: 'var(--muted)', pro: 'var(--accent)', agency: '#60a5fa', banned: 'var(--danger)' }[user.plan] ?? 'var(--muted)'
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 60px 80px 120px', alignItems: 'center', gap: '1rem', padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)', transition: 'background 150ms' }}
@@ -124,8 +124,8 @@ function UserRow({ user, onBanToggle }: { user: User; onBanToggle: (id: string) 
         {user.plan.toUpperCase()}
       </Label>
       <div style={{ display: 'flex', gap: '0.375rem', justifyContent: 'flex-end' }}>
-        <Btn variant={user.plan === 'banned' ? 'accent' : 'danger'} size="sm" onClick={() => onBanToggle(user.id)}>
-          {user.plan === 'banned' ? 'Unban' : 'Ban'}
+        <Btn variant={user.plan === 'banned' ? 'accent' : 'danger'} size="sm" disabled={busy} onClick={() => onBanToggle(user.id)}>
+          {busy ? 'Updating…' : user.plan === 'banned' ? 'Unban' : 'Ban'}
         </Btn>
       </div>
     </div>
@@ -133,7 +133,7 @@ function UserRow({ user, onBanToggle }: { user: User; onBanToggle: (id: string) 
 }
 
 // ─── Site row ─────────────────────────────────────────────────────────────────
-function SiteRow({ project, onDelete }: { project: Project; onDelete: (id: string) => void }) {
+function SiteRow({ project, onDelete, busy = false }: { project: Project; onDelete: (id: string) => void; busy?: boolean }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', alignItems: 'center', gap: '1rem', padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)', transition: 'background 150ms' }}
       onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.015)')}
@@ -148,7 +148,7 @@ function SiteRow({ project, onDelete }: { project: Project; onDelete: (id: strin
         {new Date(project.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
       </p>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Btn variant="danger" size="sm" onClick={() => onDelete(project.id)}>Delete</Btn>
+        <Btn variant="danger" size="sm" disabled={busy} onClick={() => onDelete(project.id)}>{busy ? 'Deleting…' : 'Delete'}</Btn>
       </div>
     </div>
   )
@@ -185,36 +185,55 @@ export default function AdminPage() {
   const [userSearch, setUserSearch] = useState('')
   const [siteSearch, setSiteSearch] = useState('')
   const [currentTime, setCurrentTime] = useState<number | null>(null)
+  const [actionBusy, setActionBusy] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   // Auth guard
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) { setAuthed(false); router.replace('/dashboard'); return }
-      const res = await fetch('/api/admin', { headers: { Authorization: `Bearer ${session.access_token}` } })
-      if (!res.ok) { setAuthed(false); router.replace('/dashboard'); return }
-      setAuthed(true)
-    })
+    let active = true
+    const checkAccess = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session?.user) { router.replace('/dashboard'); if (active) setAuthed(false); return }
+        const res = await fetch('/api/admin', { headers: { Authorization: `Bearer ${session.access_token}` } })
+        if (!res.ok) { router.replace('/dashboard'); if (active) setAuthed(false); return }
+        if (active) setAuthed(true)
+      } catch {
+        router.replace('/dashboard')
+        if (active) setAuthed(false)
+      }
+    }
+    checkAccess()
+    return () => { active = false }
   }, [router])
 
   // Load data
   useEffect(() => {
     if (!authed) return
+    let active = true
     const load = async () => {
       setLoading(true)
-
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) { setLoading(false); return }
-      const res = await fetch('/api/admin', { headers: { Authorization: `Bearer ${session.access_token}` } })
-      if (!res.ok) { setAuthed(false); setLoading(false); return }
-      const payload = await res.json()
-      setUsers(payload.users ?? [])
-      setProjects(payload.projects ?? [])
-      setCurrentTime(Date.now())
-
-      setLoading(false)
+      setLoadError('')
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!session) { router.replace('/dashboard'); return }
+        const res = await fetch('/api/admin', { headers: { Authorization: `Bearer ${session.access_token}` } })
+        if (!res.ok) throw new Error('Could not load admin data. Check your access and connection.')
+        const payload = await res.json()
+        if (!active) return
+        setUsers(Array.isArray(payload.users) ? payload.users : [])
+        setProjects(Array.isArray(payload.projects) ? payload.projects : [])
+        setCurrentTime(Date.now())
+      } catch (err) {
+        if (active) setLoadError(err instanceof Error ? err.message : 'Could not load admin data.')
+      } finally {
+        if (active) setLoading(false)
+      }
     }
     load()
-  }, [authed])
+    return () => { active = false }
+  }, [authed, router])
 
   useEffect(() => {
     gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' })
@@ -226,22 +245,48 @@ export default function AdminPage() {
   }, [tab])
 
   const banToggle = async (userId: string) => {
+    if (actionBusy) return
     const user = users.find(u => u.id === userId)
     if (!user) return
     const newPlan = user.plan === 'banned' ? 'free' : 'banned'
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session) return
-    const res = await fetch('/api/admin', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ userId, plan: newPlan }) })
-    if (!res.ok) return
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, plan: newPlan } : u))
+    setActionBusy(`user:${userId}`)
+    setActionError('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Your session expired. Sign in again.')
+      const res = await fetch('/api/admin', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ userId, plan: newPlan }),
+      })
+      if (!res.ok) throw new Error(res.status === 403 ? 'You are not authorised to change this account.' : 'Could not update this account. Try again.')
+      setUsers(prev => prev.map(u => u.id === userId ? { ...u, plan: newPlan } : u))
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Account update failed.')
+    } finally {
+      setActionBusy('')
+    }
   }
 
   const deleteSite = async (id: string) => {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session) return
-    const res = await fetch(`/api/admin?id=${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${session.access_token}` } })
-    if (!res.ok) return
-    setProjects(prev => prev.filter(p => p.id !== id))
+    if (actionBusy) return
+    if (!window.confirm('Delete this project permanently? This cannot be undone.')) return
+    setActionBusy(`site:${id}`)
+    setActionError('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Your session expired. Sign in again.')
+      const res = await fetch(`/api/admin?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      if (!res.ok) throw new Error('Could not delete this project. Try again.')
+      setProjects(prev => prev.filter(p => p.id !== id))
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Project deletion failed.')
+    } finally {
+      setActionBusy('')
+    }
   }
 
   if (authed === null) return <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)' }}><style>{FONTS}</style><Spinner /></div>
@@ -254,11 +299,13 @@ export default function AdminPage() {
   const bannedUsers   = users.filter(u => u.plan === 'banned').length
   const sitesThisWeek = currentTime === null ? 0 : projects.filter(p => currentTime - new Date(p.created_at).getTime() < 7 * 86400000).length
 
+  const userQuery = userSearch.trim().toLowerCase()
   const filteredUsers = users.filter(u =>
-    userSearch === '' || u.full_name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase())
+    userQuery === '' || (u.full_name ?? '').toLowerCase().includes(userQuery) || (u.email ?? '').toLowerCase().includes(userQuery)
   )
+  const siteQuery = siteSearch.trim().toLowerCase()
   const filteredSites = projects.filter(p =>
-    siteSearch === '' || p.name.toLowerCase().includes(siteSearch.toLowerCase()) || p.template.toLowerCase().includes(siteSearch.toLowerCase())
+    siteQuery === '' || (p.name ?? '').toLowerCase().includes(siteQuery) || (p.template ?? '').toLowerCase().includes(siteQuery)
   )
 
   const TABS: { id: Tab; label: string }[] = [
@@ -268,11 +315,11 @@ export default function AdminPage() {
   ]
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
-      <style>{FONTS}</style>
+    <div className="admin-shell" style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
+      <style>{FONTS}{`.admin-nav{padding:1rem 2.5rem}.admin-main{padding:4rem 2.5rem 10rem}.admin-row{display:grid}.admin-tabs{display:flex;overflow-x:auto;scrollbar-width:thin}.admin-search-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}.admin-search{width:260px;max-width:100%}@media(max-width:760px){.admin-nav{padding:.85rem 1rem!important}.admin-main{padding:2.5rem 1rem 5rem!important}.admin-search-row{align-items:stretch;flex-direction:column}.admin-search{width:100%!important}.admin-table-head{display:none!important}.admin-user-row,.admin-site-row{grid-template-columns:1fr!important;gap:.65rem!important;padding:1rem!important}.admin-user-row>p,.admin-user-row>span,.admin-site-row>p,.admin-site-row>span{ text-align:left!important}.admin-user-row>div:last-child,.admin-site-row>div:last-child{justify-content:flex-start!important}.admin-revenue-grid{grid-template-columns:1fr!important;gap:1.25rem!important}.admin-activity-row{align-items:flex-start!important;flex-direction:column!important;gap:.4rem}.admin-shell h1{font-size:clamp(2.25rem,12vw,3.5rem)!important}}`}</style>
 
       {/* ── Nav ── */}
-      <nav ref={navRef} style={{ opacity: 0, position: 'sticky', top: 0, zIndex: 50, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(5,5,5,0.9)' }}>
+      <nav ref={navRef} className="admin-nav" style={{ opacity: 0, position: 'sticky', top: 0, zIndex: 50, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(5,5,5,0.9)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.3rem', letterSpacing: '0.06em', cursor: 'pointer' }} onClick={() => router.push('/')}>
             NOV<span style={{ color: 'var(--accent)' }}>UX</span>
@@ -283,7 +330,7 @@ export default function AdminPage() {
         <Btn variant="ghost" size="sm" onClick={() => router.push('/dashboard')}>← Dashboard</Btn>
       </nav>
 
-      <main style={{ maxWidth: '1160px', margin: '0 auto', padding: '4rem 2.5rem 10rem' }}>
+      <main className="admin-main" style={{ maxWidth: '1160px', margin: '0 auto' }}>
 
         {/* ── Header ── */}
         <div style={{ marginBottom: '3.5rem' }}>
@@ -295,16 +342,17 @@ export default function AdminPage() {
         </div>
 
         {/* ── Tabs ── */}
-        <div style={{ display: 'flex', gap: '0.25rem', marginBottom: '3rem', borderBottom: '1px solid var(--border)', paddingBottom: '0' }}>
+        <div className="admin-tabs" role="tablist" aria-label="Admin sections" style={{ display: 'flex', gap: '0.25rem', marginBottom: '3rem', borderBottom: '1px solid var(--border)', paddingBottom: '0' }}>
           {TABS.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
+            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.825rem', padding: '0.625rem 1.25rem', background: 'none', border: 'none', borderBottom: `2px solid ${tab === t.id ? 'var(--accent)' : 'transparent'}`, color: tab === t.id ? 'var(--text)' : 'var(--muted)', cursor: 'pointer', transition: 'color 200ms, border-color 200ms', marginBottom: '-1px' }}>
               {t.label}
             </button>
           ))}
         </div>
 
-        {loading ? <Spinner /> : (
+        {actionError && <div role="alert" style={{ backgroundColor: 'rgba(255,100,124,.08)', border: '1px solid rgba(255,100,124,.25)', borderRadius: '10px', padding: '.85rem 1rem', marginBottom: '1.25rem', color: 'var(--danger)', fontFamily: 'var(--f-body)', fontSize: '.85rem' }}>{actionError}</div>}
+        {loading ? <Spinner /> : loadError ? <div role="alert" style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '2rem', color: 'var(--muted)', fontFamily: 'var(--f-body)' }}>{loadError} <button onClick={() => { setAuthed(true); setLoading(true) }} style={{ marginLeft: '.5rem', color: 'var(--accent)', background: 'none', border: 0, cursor: 'pointer' }}>Retry</button></div> : (
           <div ref={bodyRef} style={{ opacity: 0 }}>
 
             {/* ── Overview ── */}
@@ -330,7 +378,7 @@ export default function AdminPage() {
                 <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '14px', padding: '2rem' }}>
                   <Label style={{ display: 'block', marginBottom: '1.25rem' }}>REVENUE ESTIMATE</Label>
                   <Rule style={{ marginBottom: '2rem' }} />
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2rem' }}>
+                  <div className="admin-revenue-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2rem' }}>
                     {[
                       { label: 'MRR (estimate)', value: `$${(proUsers * 49 + agencyUsers * 99).toLocaleString()}`, sub: 'Based on current plans' },
                       { label: 'Pro Revenue',    value: `$${(proUsers * 49).toLocaleString()}`,                   sub: `${proUsers} pro users × $49` },
@@ -351,7 +399,7 @@ export default function AdminPage() {
                     <Label>RECENT GENERATIONS</Label>
                   </div>
                   {projects.slice(0, 8).map((p, i) => (
-                    <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.875rem 1.5rem', borderBottom: i < 7 ? '1px solid var(--border)' : 'none', transition: 'background 150ms' }}
+                    <div key={p.id} className="admin-activity-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.875rem 1.5rem', borderBottom: i < 7 ? '1px solid var(--border)' : 'none', transition: 'background 150ms' }}
                       onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.015)')}
                       onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
                     >
@@ -371,8 +419,10 @@ export default function AdminPage() {
             {/* ── Users ── */}
             {tab === 'users' && (
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+                <div className="admin-search-row">
                   <input
+                    className="admin-search"
+                    aria-label="Search users by name or email"
                     value={userSearch}
                     onChange={e => setUserSearch(e.target.value)}
                     placeholder="Search users…"
@@ -383,14 +433,14 @@ export default function AdminPage() {
                   <Label>{filteredUsers.length} USERS</Label>
                 </div>
                 <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 60px 80px 120px', gap: '1rem', padding: '0.625rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
+                  <div className="admin-table-head" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 60px 80px 120px', gap: '1rem', padding: '0.625rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
                     {['User', 'Joined', 'Sites', 'Plan', 'Actions'].map(h => <Label key={h}>{h.toUpperCase()}</Label>)}
                   </div>
                   {filteredUsers.length === 0 ? (
                     <div style={{ padding: '3rem', textAlign: 'center' }}>
                       <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.875rem', color: 'var(--muted)' }}>No users found.</p>
                     </div>
-                  ) : filteredUsers.map(u => <UserRow key={u.id} user={u} onBanToggle={banToggle} />)}
+                  ) : filteredUsers.map(u => <UserRow key={u.id} user={u} onBanToggle={banToggle} busy={actionBusy === `user:${u.id}`} />)}
                 </div>
               </div>
             )}
@@ -400,6 +450,8 @@ export default function AdminPage() {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
                   <input
+                    className="admin-search"
+                    aria-label="Search projects by name or template"
                     value={siteSearch}
                     onChange={e => setSiteSearch(e.target.value)}
                     placeholder="Search sites…"
@@ -410,14 +462,14 @@ export default function AdminPage() {
                   <Label>{filteredSites.length} SITES</Label>
                 </div>
                 <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', gap: '1rem', padding: '0.625rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
+                  <div className="admin-table-head" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', gap: '1rem', padding: '0.625rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
                     {['Site', 'Template', 'Created', 'Actions'].map(h => <Label key={h}>{h.toUpperCase()}</Label>)}
                   </div>
                   {filteredSites.length === 0 ? (
                     <div style={{ padding: '3rem', textAlign: 'center' }}>
                       <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.875rem', color: 'var(--muted)' }}>No sites found.</p>
                     </div>
-                  ) : filteredSites.map(p => <SiteRow key={p.id} project={p} onDelete={deleteSite} />)}
+                  ) : filteredSites.map(p => <SiteRow key={p.id} project={p} onDelete={deleteSite} busy={actionBusy === `site:${p.id}`} />)}
                 </div>
               </div>
             )}
