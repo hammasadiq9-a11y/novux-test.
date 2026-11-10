@@ -29,3 +29,19 @@ test('rejects inline event handlers and javascript URLs', () => {
   assert.equal(audit.checks.noInlineEventHandlers, false)
   assert.equal(audit.checks.noDangerousUrls, false)
 })
+
+test('detects case-insensitive, unquoted and entity-encoded dangerous URLs', () => {
+  const html = '<html lang="en"><body>' +
+    '<a href=JaVaScRiPt:alert(1)>Open</a>' +
+    '<img src="javascript&#58;alert(1)" alt="test">' +
+    '<button formaction=javascript:alert(1)>Submit</button>' +
+    '</body></html>'
+  const audit = auditGenerationSafety(html)
+  assert.equal(audit.checks.noDangerousUrls, false)
+})
+
+test('detects mixed-case inline event handler attributes', () => {
+  const html = '<html lang="en"><body><img src="/x.png" alt="x" oNeRrOr=alert(1)></body></html>'
+  const audit = auditGenerationSafety(html)
+  assert.equal(audit.checks.noInlineEventHandlers, false)
+})
