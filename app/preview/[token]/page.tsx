@@ -36,7 +36,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
     <>
       {/* Powered by Novux bar */}
       <div style={{ position: 'fixed', bottom: '1.25rem', left: '50%', transform: 'translateX(-50%)', zIndex: 10, backgroundColor: 'rgba(10,10,10,0.92)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '99px', padding: '0.5rem 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', backdropFilter: 'blur(12px)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}>
-        <span style={{ fontFamily: "'Syne', sans-serif", fontSize: '0.8rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#fff' }}>
+        <span style={{ fontFamily: "'Manrope', sans-serif", fontSize: '0.8rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#fff' }}>
           NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </span>
         <span style={{ color: 'rgba(255,255,255,0.2)', fontSize: '0.75rem' }}>·</span>
@@ -44,7 +44,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
           Preview of <strong style={{ color: 'rgba(255,255,255,0.7)' }}>{project.name}</strong>
         </span>
         <a href="/" target="_blank" rel="noreferrer"
-          style={{ fontFamily: "'Syne', sans-serif", fontSize: '0.72rem', fontWeight: 700, color: '#000', backgroundColor: '#8B7CFF', borderRadius: '99px', padding: '0.2rem 0.75rem', textDecoration: 'none', marginLeft: '0.25rem' }}>
+          style={{ fontFamily: "'Manrope', sans-serif", fontSize: '0.72rem', fontWeight: 700, color: '#000', backgroundColor: '#8B7CFF', borderRadius: '99px', padding: '0.2rem 0.75rem', textDecoration: 'none', marginLeft: '0.25rem' }}>
           Build yours →
         </a>
       </div>
