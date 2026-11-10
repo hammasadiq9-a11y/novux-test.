@@ -45,3 +45,20 @@ test('detects mixed-case inline event handler attributes', () => {
   const audit = auditGenerationSafety(html)
   assert.equal(audit.checks.noInlineEventHandlers, false)
 })
+
+test('rejects vbscript URLs, HTML data URLs and nested srcdoc documents', () => {
+  for (const html of [
+    '<html lang="en"><body><a href="vbscript:msgbox(1)">Open</a></body></html>',
+    '<html lang="en"><iframe src="data:text/html,<script>alert(1)</script>"></iframe></html>',
+    '<html lang="en"><iframe srcdoc="<script>alert(1)</script>"></iframe></html>',
+  ]) {
+    const audit = auditGenerationSafety(html)
+    assert.equal(audit.checks.noDangerousUrls, false)
+  }
+})
+
+test('allows a base64 raster image data URL in an image source', () => {
+  const html = '<html lang="en"><body><img src="data:image/png;base64,aGVsbG8=" alt="Sample"></body></html>'
+  const audit = auditGenerationSafety(html)
+  assert.equal(audit.checks.noDangerousUrls, true)
+})
