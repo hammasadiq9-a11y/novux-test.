@@ -48,7 +48,7 @@ export default function ResetPasswordPage() {
   }
   const onBtnEnter = () => {
     if (!btnRef.current || loading) return
-    btnRef.current.style.boxShadow = '0 0 32px rgba(200,255,0,0.4)'
+    btnRef.current.style.boxShadow = '0 0 32px rgba(139,124,255,0.4)'
   }
 
   const handleReset = async () => {
@@ -66,7 +66,7 @@ export default function ResetPasswordPage() {
 
   const inputStyle = (focused: boolean): React.CSSProperties => ({
     width: '100%', backgroundColor: '#1a1a1a',
-    border: `1px solid ${focused ? '#C8FF00' : 'rgba(255,255,255,0.08)'}`,
+    border: `1px solid ${focused ? '#8B7CFF' : 'rgba(255,255,255,0.08)'}`,
     borderRadius: '10px', padding: '0.875rem 1.125rem',
     color: '#ffffff', fontSize: '0.9375rem', outline: 'none',
     fontFamily: "'Inter', sans-serif", transition: 'border-color 200ms',
@@ -74,14 +74,14 @@ export default function ResetPasswordPage() {
   })
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0a0a0a', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
 
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(200,255,0,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', opacity: cardHovered ? 1 : 0.6, transition: 'opacity 400ms' }} />
+      <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', opacity: cardHovered ? 1 : 0.6, transition: 'opacity 400ms' }} />
 
       <div ref={logoRef} style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
         <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff' }}>
-          NOV<span style={{ color: '#C8FF00' }}>UX</span>
+          NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
         <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginTop: '0.375rem' }}>
           Build Different
@@ -91,7 +91,7 @@ export default function ResetPasswordPage() {
       <div ref={cardRef}
         onMouseEnter={() => setCardHovered(true)}
         onMouseLeave={() => setCardHovered(false)}
-        style={{ opacity: 0, width: '100%', maxWidth: '420px', backgroundColor: '#111111', border: `1px solid ${cardHovered ? 'rgba(200,255,0,0.2)' : 'rgba(255,255,255,0.07)'}`, borderRadius: '24px', padding: '2.5rem', boxShadow: cardHovered ? '0 0 60px rgba(200,255,0,0.06), 0 32px 80px rgba(0,0,0,0.5)' : '0 32px 80px rgba(0,0,0,0.5)', transition: 'border-color 350ms, box-shadow 350ms' }}>
+        style={{ opacity: 0, width: '100%', maxWidth: '420px', backgroundColor: '#111111', border: `1px solid ${cardHovered ? 'rgba(139,124,255,0.2)' : 'rgba(255,255,255,0.07)'}`, borderRadius: '24px', padding: '2.5rem', boxShadow: cardHovered ? '0 0 60px rgba(139,124,255,0.06), 0 32px 80px rgba(0,0,0,0.5)' : '0 32px 80px rgba(0,0,0,0.5)', transition: 'border-color 350ms, box-shadow 350ms' }}>
 
         <div style={{ marginBottom: '2rem' }}>
           <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '1.625rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', marginBottom: '0.375rem' }}>
@@ -129,14 +129,14 @@ export default function ResetPasswordPage() {
           </div>
         )}
         {success && (
-          <div style={{ backgroundColor: 'rgba(200,255,0,0.06)', border: '1px solid rgba(200,255,0,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#C8FF00' }}>{success}</p>
+          <div style={{ backgroundColor: 'rgba(139,124,255,0.06)', border: '1px solid rgba(139,124,255,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#8B7CFF' }}>{success}</p>
           </div>
         )}
 
         <button ref={btnRef} onClick={handleReset} disabled={loading}
           onMouseMove={onBtnMove} onMouseEnter={onBtnEnter} onMouseLeave={onBtnLeave}
-          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(200,255,0,0.5)' : '#C8FF00', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
+          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
           {loading ? 'Updating…' : 'Update Password →'}
         </button>
 
