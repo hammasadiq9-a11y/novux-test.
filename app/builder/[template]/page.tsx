@@ -35,11 +35,13 @@ const FONTS = `
   .builder-preview { min-width: 0; }
   .builder-main { position: relative; min-height: 0; }
   .builder-chat { width: 340px; flex-shrink: 0; }
+  .builder-chat-backdrop { display: none; }
   @media (max-width: 760px) {
     .builder-topbar { height: auto !important; min-height: 52px; padding: 0.55rem 0.75rem !important; gap: 0.45rem !important; }
     .builder-topbar .builder-actions { flex-wrap: wrap; justify-content: flex-end; }
     .builder-topbar .builder-device-switch { margin-left: auto; }
-    .builder-chat { position: absolute; z-index: 80; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); box-shadow: -24px 0 70px rgba(0,0,0,0.55); }
+    .builder-chat-backdrop { display: block; position: absolute; inset: 0; z-index: 70; width: 100%; height: 100%; border: 0; background: rgba(0,0,0,0.58); cursor: pointer; }
+    .builder-chat { position: absolute; z-index: 80; top: 0; right: 0; bottom: 0; width: min(380px, 92vw) !important; max-width: 100%; box-shadow: -24px 0 70px rgba(0,0,0,0.55); }
     .builder-editor { overflow: hidden; }
   }
   @media (max-width: 480px) {
@@ -498,7 +500,8 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
       setChatLog(p => [...p, { from: 'ai', text: 'Revision applied. The preview has been updated.' }])
       await persistCurrentCode(data.updatedCode)
     } catch (error) {
-      setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? error.message : 'Request failed. Check your connection.' }])
+      setRevInput(msg)
+      setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? error.message : 'Request failed. Check your connection. Your instruction has been restored so you can retry.' }])
     } finally { setIsRevising(false) }
   }
 
@@ -553,7 +556,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: `1px solid ${copyOk ? 'rgba(100,220,130,0.3)' : 'var(--border)'}`, backgroundColor: copyOk ? 'rgba(100,220,130,0.08)' : 'transparent', color: copyOk ? '#6ddc82' : 'var(--muted)', cursor: 'pointer', transition: 'all 200ms' }}>
               {copyOk ? '✓ Copied' : '⎋ Share'}
             </button>
-            <button onClick={() => setShowChat(v => !v)}
+            <button onClick={() => setShowChat(v => !v)} aria-expanded={showChat} aria-controls="builder-revision-panel"
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: `1px solid ${showChat ? 'var(--accent-mid)' : 'var(--border)'}`, backgroundColor: showChat ? 'var(--accent-dim)' : 'transparent', color: showChat ? 'var(--accent)' : 'var(--muted)', cursor: 'pointer', transition: 'all 200ms' }}>
               ✦ Revise
             </button>
@@ -583,7 +586,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
           </div>
 
           {showChat && (
-            <div className="builder-chat" style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
+            <>
+            <button className="builder-chat-backdrop" aria-label="Close revision panel" onClick={() => setShowChat(false)} />
+            <aside id="builder-revision-panel" aria-label="AI website revision panel" className="builder-chat" style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
               <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
                 <span role="status" style={{ fontFamily: 'var(--f-body)', fontSize: '0.68rem', color: saveStatus === 'saved' ? 'var(--success)' : 'var(--muted)' }}>{saveStatus === 'saving' ? 'Saving changes…' : saveStatus === 'saved' ? 'All changes saved' : 'Changes not saved'}{qualitySummary ? ` · ${qualitySummary}` : ''}</span>
                 {saveStatus === 'unsaved' && (projectId ? <button onClick={handleSaveChanges} style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: '6px', color: 'var(--accent)', padding: '0.25rem 0.55rem', cursor: 'pointer', fontSize: '0.68rem' }}>Save changes</button> : <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.65rem', color: 'var(--muted)' }}>Download HTML to keep a copy</span>)}
@@ -631,7 +636,8 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
                 </div>
                 <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.62rem', color: 'var(--muted)', marginTop: '0.4rem', textAlign: 'center', opacity: 0.5 }}>Enter to send · Shift+Enter for new line</p>
               </div>
-            </div>
+            </aside>
+            </>
           )}
         </div>
       </div>
