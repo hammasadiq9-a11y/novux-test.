@@ -671,7 +671,26 @@ export default function BuilderPage() {
   const [selectedIndustry, setSelectedIndustry] = useState('')
   const [offering,       setOffering]       = useState('')
   const [city,           setCity]           = useState(searchParams.get('city') ?? '')
-  const reviews = (searchParams.get('reviews') ?? '').slice(0, 12000)
+  const reviews = (() => {
+    const rawReviews = searchParams.get('reviews')
+    if (!rawReviews) return []
+    try {
+      const parsed: unknown = JSON.parse(rawReviews)
+      if (!Array.isArray(parsed)) return []
+      return parsed
+        .filter((review): review is { author: string; rating: number; text: string } =>
+          !!review &&
+          typeof review === 'object' &&
+          typeof review.author === 'string' && !!review.author.trim() &&
+          typeof review.rating === 'number' && Number.isFinite(review.rating) && review.rating >= 1 && review.rating <= 5 &&
+          typeof review.text === 'string' && !!review.text.trim()
+        )
+        .slice(0, 10)
+        .map(({ author, rating, text }) => ({ author: author.trim().slice(0, 80), rating, text: text.trim().slice(0, 1000) }))
+    } catch {
+      return []
+    }
+  })()
   const [targetCustomer, setTargetCustomer] = useState('')
   const [goal,           setGoal]           = useState('')
   const [brandFeel,      setBrandFeel]      = useState('')
