@@ -580,7 +580,7 @@ export default function BuilderPage() {
   const searchParams = useSearchParams()
   const template     = params.template as string
 
-  const TOTAL_STEPS = 6
+  const TOTAL_STEPS = 7
 
   const [step,           setStep]           = useState(() => searchParams.get('business_name') ? 2 : 1)
   const [businessName,   setBusinessName]   = useState(searchParams.get('business_name') ?? '')
@@ -630,20 +630,20 @@ export default function BuilderPage() {
   
 
   const handleGenerate = async () => {
-    setIsError(false); setStep(7); setReadyCount(0)
+    setIsError(false); setErrorMessage(''); setStep(8); setReadyCount(0)
     try {
       const result = await generateOne()
       setVariations([result.html])
       setCurrentState(result.state)
-      setStep(8)
+      setStep(9)
     } catch (err: unknown) {
-      console.error(err); setIsError(true); setStep(6)
+      console.error(err); setIsError(true); setStep(7)
       if (err instanceof Error) setErrorMessage(err.message)
     }
   }
 
   const handlePick = async (html: string) => {
-    setGeneratedCode(html); setStep(9); setSaveError('')
+    setGeneratedCode(html); setStep(10); setSaveError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.user) {
@@ -673,9 +673,9 @@ export default function BuilderPage() {
     setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setColorPalette(''); setTypography(''); setReferenceUrl(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
-  if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
-  if (step === 8 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
-  if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
+  if (step === 10 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
+  if (step === 9 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
+  if (step === 8)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
@@ -853,6 +853,70 @@ export default function BuilderPage() {
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(5)}>← Back</Btn>
               <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel || !colorPalette || !typography} onClick={handleGenerate}>Generate website ✦</Btn>
             </div>
+          </StepPanel>
+        )}
+        {step === 7 && (
+          <StepPanel stepNum={7}>
+            <div>
+              <Label style={{ display: 'block', marginBottom: '1rem' }}>YOUR WEBSITE BRIEF</Label>
+              <Rule style={{ marginBottom: '1.75rem' }} />
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Review the plan<br />before we build.</h2>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Check the information Novux will use. Go back to any step to change it. Generation starts only after you confirm.</p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
+              {[
+                { label: 'BUSINESS', value: businessName, detail: offering, back: 1 },
+                { label: 'INDUSTRY', value: selectedIndustry.replace(/-/g, ' '), detail: 'Used to shape the page structure and customer journey', back: 3 },
+                { label: 'AUDIENCE', value: targetCustomer, detail: city ? `Location focus: ${city}` : 'No location constraint supplied', back: 4 },
+                { label: 'PRIMARY GOAL', value: goal, detail: 'Used to prioritise the main call to action', back: 5 },
+                { label: 'VISUAL CHARACTER', value: brandFeel, detail: `Palette: ${colorPalette}`, back: 6 },
+                { label: 'TYPOGRAPHY', value: typography, detail: referenceUrl ? `Reference: ${referenceUrl}` : 'No reference website supplied', back: 6 },
+              ].map(item => (
+                <div key={item.label} style={{ padding: '1.1rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '10px', minWidth: 0 }}>
+                  <Label style={{ display: 'block', marginBottom: '0.65rem' }}>{item.label}</Label>
+                  <p style={{ fontFamily: 'var(--f-body)', color: 'var(--text)', fontWeight: 600, fontSize: '0.95rem', textTransform: 'capitalize', overflowWrap: 'anywhere' }}>{item.value}</p>
+                  {item.detail && <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.78rem', lineHeight: 1.5, marginTop: '0.45rem', overflowWrap: 'anywhere' }}>{item.detail}</p>}
+                  <button onClick={() => setStep(item.back)} style={{ marginTop: '0.8rem', padding: 0, border: 0, background: 'none', color: 'var(--accent)', fontFamily: 'var(--f-body)', fontSize: '0.75rem', cursor: 'pointer' }}>Edit this →</button>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ padding: '1.25rem', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '12px' }}>
+              <Label style={{ display: 'block', marginBottom: '0.85rem' }}>PROPOSED PAGE STRUCTURE</Label>
+              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.8rem', lineHeight: 1.5, marginBottom: '1rem' }}>A starting structure based on your industry. Novux can adapt the order or remove sections when the brief calls for it.</p>
+              {({
+                restaurant: ['Hero and restaurant identity', 'Menu highlights', 'Story and point of view', 'Dining experience', 'Visit and reservations'],
+                saas: ['Product introduction', 'Problem and solution', 'Product showcase', 'Capabilities and use cases', 'Pricing or getting started', 'Frequently asked questions'],
+                agency: ['Agency introduction', 'Selected work', 'Creative approach', 'Services', 'Project enquiry'],
+                'professional-services': ['Expertise introduction', 'Areas of expertise', 'Engagement approach', 'Credentials supplied by you', 'Consultation enquiry'],
+                ecommerce: ['Featured collection', 'Collections', 'Featured products', 'Brand story', 'Buying information'],
+                portfolio: ['Personal introduction', 'Selected work', 'Capabilities', 'About', 'Contact'],
+                hospitality: ['Destination introduction', 'Rooms or experiences', 'Amenities', 'Location', 'Booking enquiry'],
+                healthcare: ['Care introduction', 'Services', 'Care process', 'Team or facility', 'Appointments'],
+                education: ['Learning offer', 'Programmes', 'Learning approach', 'Verified outcomes', 'Enrolment'],
+                'real-estate': ['Property introduction', 'Listings', 'Services', 'Market approach', 'Property enquiry'],
+                community: ['Mission', 'Programmes and work', 'Evidence-backed impact', 'Ways to participate', 'Contact'],
+                'local-business': ['Local service introduction', 'Services', 'Why choose this business', 'How it works', 'Visit or contact'],
+                other: ['Offer introduction', 'Products or services', 'Approach', 'Useful details', 'Next step'],
+              } as Record<string, string[]>)[selectedIndustry]?.map((section, index) => (
+                <div key={section} style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', padding: '0.65rem 0', borderTop: '1px solid var(--border)' }}>
+                  <span style={{ fontFamily: 'var(--f-label)', color: 'var(--accent)', fontSize: '0.85rem' }}>{String(index + 1).padStart(2, '0')}</span>
+                  <span style={{ fontFamily: 'var(--f-body)', color: 'var(--text)', fontSize: '0.85rem' }}>{section}</span>
+                </div>
+              ))}
+            </div>
+
+            {isError && (
+              <div style={{ padding: '0.875rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.06)', border: '1px solid rgba(255,77,77,0.18)', borderRadius: '10px' }}>
+                <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.825rem', color: 'var(--danger)' }}>{errorMessage || 'Generation failed. Review the brief and try again.'}</p>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(6)}>← Edit brief</Btn>
+              <Btn variant="accent" size="lg" fullWidth onClick={handleGenerate}>Confirm and generate ✦</Btn>
+            </div>
+            <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.72rem', lineHeight: 1.5, textAlign: 'center' }}>Generation uses one of your available website generations. The reference website is treated as broad inspiration only and is not copied.</p>
           </StepPanel>
         )}
       </main>
