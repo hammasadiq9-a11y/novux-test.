@@ -40,6 +40,25 @@ test('respects explicit industry selections from the builder', () => {
   }
 })
 
+test('passes creative direction into the design blueprint and generation prompt', () => {
+  const blueprint = buildDesignBlueprint({
+    businessName: 'Studio North',
+    industry: 'agency',
+    brandFeel: 'Editorial & refined',
+    colorPalette: 'Earthy & natural',
+    typography: 'Editorial serif',
+    referenceUrl: 'https://example.com',
+  })
+  assert.equal(blueprint.colorPalette, 'Earthy & natural')
+  assert.equal(blueprint.typography, 'Editorial serif')
+  assert.equal(blueprint.referenceUrl, 'https://example.com')
+  const prompt = buildGenerationSystemPrompt(blueprint)
+  assert.match(prompt, /Colour direction: Earthy & natural/)
+  assert.match(prompt, /Typography direction: Editorial serif/)
+  assert.match(prompt, /https:\/\/example\.com/)
+  assert.match(prompt, /Do not reproduce its layout/)
+})
+
 test('produces distinct page structures for different industries', () => {
   const structures = briefs.map((brief) =>
     buildDesignBlueprint({ businessName: 'Test business', ...brief }).sections.map((section) => section.id).join(',')
