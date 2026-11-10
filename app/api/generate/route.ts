@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   }
 
   const {
-    businessName, offering, targetCustomer, goal, brandFeel, template,
+    businessName, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl, template,
     businessDescription, city, reviews, industry,
   } = body
 
@@ -38,6 +38,26 @@ export async function POST(req: NextRequest) {
   ])
   if (industry != null && (typeof industry !== 'string' || !supportedIndustries.has(industry))) {
     return NextResponse.json({ error: 'A valid industry selection is required' }, { status: 400 })
+  }
+
+  const allowedPalettes = new Set(['Neutral & understated', 'Dark & high contrast', 'Earthy & natural', 'Vibrant & expressive', 'Let Novux decide'])
+  const allowedTypography = new Set(['Modern sans-serif', 'Editorial serif', 'Distinctive pairing', 'Let Novux decide'])
+  if (typeof colorPalette !== 'string' || !allowedPalettes.has(colorPalette)) {
+    return NextResponse.json({ error: 'A valid colour palette selection is required' }, { status: 400 })
+  }
+  if (typeof typography !== 'string' || !allowedTypography.has(typography)) {
+    return NextResponse.json({ error: 'A valid typography selection is required' }, { status: 400 })
+  }
+  if (referenceUrl != null && (typeof referenceUrl !== 'string' || referenceUrl.length > 2_048)) {
+    return NextResponse.json({ error: 'Reference website URL is invalid' }, { status: 400 })
+  }
+  if (typeof referenceUrl === 'string' && referenceUrl.trim()) {
+    try {
+      const parsedReference = new URL(referenceUrl)
+      if (!['http:', 'https:'].includes(parsedReference.protocol) || !parsedReference.hostname) throw new Error('Invalid URL')
+    } catch {
+      return NextResponse.json({ error: 'Reference website must be a valid HTTP or HTTPS URL' }, { status: 400 })
+    }
   }
 
   const optionalFields: Array<[unknown, number]> = [
@@ -96,6 +116,9 @@ export async function POST(req: NextRequest) {
     targetCustomer: typeof targetCustomer === 'string' ? targetCustomer : '',
     goal: typeof goal === 'string' ? goal : '',
     brandFeel: typeof brandFeel === 'string' ? brandFeel : '',
+    colorPalette: colorPalette as string,
+    typography: typography as string,
+    referenceUrl: typeof referenceUrl === 'string' ? referenceUrl.trim() : '',
     template: typeof template === 'string' ? template : '',
     industry: typeof industry === 'string' ? industry as GenerationBrief['industry'] : undefined,
     businessDescription: typeof businessDescription === 'string' ? businessDescription : '',
@@ -111,6 +134,9 @@ export async function POST(req: NextRequest) {
       targetCustomer: brief.targetCustomer,
       goal: brief.goal,
       brandFeel: brief.brandFeel,
+      colorPalette: brief.colorPalette,
+      typography: brief.typography,
+      referenceUrl: brief.referenceUrl,
       city: brief.city,
       template: brief.template,
       industry: brief.industry,
@@ -125,6 +151,9 @@ export async function POST(req: NextRequest) {
       audience: blueprint.audience,
       primaryAction: blueprint.primaryAction,
       visualDirection: blueprint.visualDirection,
+      colorPalette: blueprint.colorPalette,
+      typography: blueprint.typography,
+      referenceUrl: blueprint.referenceUrl,
       layoutArchetype: blueprint.layoutArchetype,
     },
   }
@@ -138,6 +167,9 @@ ${JSON.stringify({
     targetCustomer: brief.targetCustomer || null,
     primaryGoal: brief.goal || null,
     requestedBrandFeel: brief.brandFeel || null,
+    requestedColourPalette: brief.colorPalette || null,
+    requestedTypography: brief.typography || null,
+    referenceWebsite: brief.referenceUrl || null,
     businessType: brief.template || null,
     industry: brief.industry || null,
     description: brief.businessDescription || null,
