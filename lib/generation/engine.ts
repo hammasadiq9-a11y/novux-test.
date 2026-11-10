@@ -303,22 +303,23 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
     imageAlt: !/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(html),
     labelledInputs: hasAccessibleFormLabels(html),
   }
-  const warnings = Object.entries(checks)
-    .filter(([, passed]) => !passed)
-    .map(([name]) => ({
-      document: 'Document structure is incomplete.',
-      title: 'A meaningful page title is missing.',
-      description: 'A useful meta description is missing.',
-      viewport: 'A responsive viewport declaration is missing.',
-      mainLandmark: 'A main landmark is missing.',
-      heading: 'A primary page heading is missing.',
-      responsiveCss: 'No responsive CSS media query was detected.',
-      reducedMotion: 'No reduced-motion preference was detected.',
-      sectionStructure: 'Every section needs a unique id and data-section attribute.',
-      navigation: 'A navigation landmark was not detected.',
-      imageAlt: 'At least one image is missing an alt attribute.',
-      labelledInputs: 'A form control may be missing an associated accessible label.',
-    }[name]))
+  const warningMessages: Record<keyof typeof checks, string> = {
+    document: 'Document structure is incomplete.',
+    title: 'A meaningful page title is missing.',
+    description: 'A useful meta description is missing.',
+    viewport: 'A responsive viewport declaration is missing.',
+    mainLandmark: 'A main landmark is missing.',
+    heading: 'A primary page heading is missing.',
+    responsiveCss: 'No responsive CSS media query was detected.',
+    reducedMotion: 'No reduced-motion preference was detected.',
+    sectionStructure: 'Every section needs a unique id and data-section attribute.',
+    navigation: 'A navigation landmark was not detected.',
+    imageAlt: 'At least one image is missing an alt attribute.',
+    labelledInputs: 'A form control may be missing an associated accessible label.',
+  }
+  const warnings = Object.entries(checks).flatMap(([name, passed]) =>
+    passed ? [] : [warningMessages[name as keyof typeof checks]]
+  )
   const score = Math.round((Object.values(checks).filter(Boolean).length / Object.keys(checks).length) * 100)
   return { score, checks, warnings }
 }
