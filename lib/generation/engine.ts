@@ -279,10 +279,12 @@ function hasUniqueSectionIdentifiers(html: string): boolean {
 
   const ids = sections.map((attributes) => attributes.match(/\bid=["']([^"']+)["']/i)?.[1])
   const dataSections = sections.map((attributes) => attributes.match(/\bdata-section=["']([^"']+)["']/i)?.[1])
-  return ids.every(Boolean) &&
-    dataSections.every(Boolean) &&
-    new Set(ids).size === ids.length &&
-    new Set(dataSections).size === dataSections.length
+  if (ids.some((id) => typeof id !== 'string' || id.length === 0)) return false
+  if (dataSections.some((value) => typeof value !== 'string' || value.length === 0)) return false
+  const validIds = ids.filter((id): id is string => typeof id === 'string')
+  const validDataSections = dataSections.filter((value): value is string => typeof value === 'string')
+  return new Set(validIds).size === validIds.length &&
+    new Set(validDataSections).size === validDataSections.length
 }
 
 export function auditGeneratedHtml(html: string): HtmlQualityAudit {
