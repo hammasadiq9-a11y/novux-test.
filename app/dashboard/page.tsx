@@ -42,7 +42,7 @@ const FONTS = `
 const THUMB = { SCALE: 0.21, W: 1280, H: 900 } as const
 
 const TEMPLATE_COLORS: Record<string, string> = {
-  agency:     '#E8FF47',
+  agency:     '#8B7CFF',
   restaurant: '#FF6B35',
   portfolio:  '#A855F7',
   ecommerce:  '#00D4FF',
@@ -55,7 +55,7 @@ const TEMPLATE_COLORS: Record<string, string> = {
   startup:    '#8B5CF6',
   nonprofit:  '#EF4444',
 }
-const templateColor = (t: string) => TEMPLATE_COLORS[t.toLowerCase()] ?? '#E8FF47'
+const templateColor = (t: string) => TEMPLATE_COLORS[t.toLowerCase()] ?? '#8B7CFF'
 
 interface Site {
   id:        string
