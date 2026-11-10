@@ -1,0 +1,62 @@
+[
+  {
+    "id": "premium-restaurant",
+    "businessName": "Saffron & Ember",
+    "template": "Premium restaurant",
+    "city": "Abuja, Nigeria",
+    "offering": "A contemporary dining room serving seasonal Nigerian ingredients through a modern tasting menu and a concise à la carte selection.",
+    "targetCustomer": "Guests looking for a thoughtful special-occasion dinner and a polished but welcoming dining experience.",
+    "goal": "Explore the menu and enquire about a table.",
+    "brandFeel": "Understated, warm, editorial and quietly confident."
+  },
+  {
+    "id": "saas-product",
+    "businessName": "RelayDesk",
+    "template": "SaaS product",
+    "city": "Remote",
+    "offering": "A shared customer-support workspace that helps small teams organise conversations, assign ownership and track unresolved requests.",
+    "targetCustomer": "Operations leads and customer-support teams at growing software companies.",
+    "goal": "Request a product demonstration.",
+    "brandFeel": "Precise, modern, calm and product-led."
+  },
+  {
+    "id": "creative-agency",
+    "businessName": "Form & Field Studio",
+    "template": "Creative agency",
+    "city": "London, UK",
+    "offering": "Independent creative studio specialising in brand identity, digital experiences and art direction for culture and lifestyle businesses.",
+    "targetCustomer": "Founders and marketing leads looking for a distinctive creative partner.",
+    "goal": "Start a project conversation.",
+    "brandFeel": "Expressive, art-directed, intelligent and unconventional."
+  },
+  {
+    "id": "professional-services",
+    "businessName": "Northstar Legal",
+    "template": "Professional services",
+    "city": "Manchester, UK",
+    "offering": "A commercial law practice advising small and medium-sized businesses on contracts, company matters and commercial disputes.",
+    "targetCustomer": "Business owners and leadership teams who need clear, practical legal advice.",
+    "goal": "Request an initial consultation.",
+    "brandFeel": "Clear, authoritative, measured and approachable."
+  },
+  {
+    "id": "ecommerce-storefront",
+    "businessName": "Morrow Home",
+    "template": "Ecommerce storefront",
+    "city": "Online",
+    "offering": "A curated collection of contemporary homeware including lighting, tableware, textiles and small furniture.",
+    "targetCustomer": "People furnishing considered, functional homes and looking for well-designed everyday objects.",
+    "goal": "Explore the collection.",
+    "brandFeel": "Warm minimalism, tactile, thoughtful and product-focused."
+  },
+  {
+    "id": "personal-portfolio",
+    "businessName": "Jordan Lee",
+    "template": "Personal portfolio",
+    "city": "Toronto, Canada",
+    "offering": "Independent product designer focused on research-led digital products, interaction design and design systems.",
+    "targetCustomer": "Product teams, founders and design leaders looking for a senior product design collaborator.",
+    "goal": "Review selected work and get in touch.",
+    "brandFeel": "Personal, editorial, direct and quietly experimental."
+  }
+]
