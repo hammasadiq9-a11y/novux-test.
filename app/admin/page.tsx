@@ -184,6 +184,11 @@ export default function AdminPage() {
   const [projects,   setProjects]   = useState<Project[]>([])
   const [userSearch, setUserSearch] = useState('')
   const [siteSearch, setSiteSearch] = useState('')
+  const [currentTime, setCurrentTime] = useState<number | null>(null)
+
+  useEffect(() => {
+    setCurrentTime(Date.now())
+  }, [])
 
   // Auth guard
   useEffect(() => {
@@ -250,7 +255,7 @@ export default function AdminPage() {
   const proUsers      = users.filter(u => u.plan === 'pro').length
   const agencyUsers   = users.filter(u => u.plan === 'agency').length
   const bannedUsers   = users.filter(u => u.plan === 'banned').length
-  const sitesThisWeek = projects.filter(p => Date.now() - new Date(p.created_at).getTime() < 7 * 86400000).length
+  const sitesThisWeek = currentTime === null ? 0 : projects.filter(p => currentTime - new Date(p.created_at).getTime() < 7 * 86400000).length
 
   const filteredUsers = users.filter(u =>
     userSearch === '' || u.full_name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase())
