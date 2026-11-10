@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { auditGeneratedHtml, hasCriticalGenerationSafetyFailures } from '@/lib/generation/engine'
 
 const MAX_HTML = 600_000
 const MAX_REQUEST = 2_000
@@ -106,7 +107,19 @@ RULES:
       return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
     }
 
-    return NextResponse.json({ updatedCode })
+    const qualityAudit = auditGeneratedHtml(updatedCode)
+    if (qualityAudit.score < 55 || hasCriticalGenerationSafetyFailures(qualityAudit)) {
+      return NextResponse.json({
+        error: 'The revised website did not pass basic structure and safety checks. Please try a different revision.',
+        qualityWarnings: qualityAudit.warnings,
+      }, { status: 502 })
+    }
+
+    return NextResponse.json({ updatedCode, quality: {
+      structuralScore: qualityAudit.score,
+      warnings: qualityAudit.warnings,
+      checks: qualityAudit.checks,
+    } })
   } catch (err) {
     console.error('Revise route error:', err)
     return NextResponse.json({ error: 'Revision failed' }, { status: 500 })
