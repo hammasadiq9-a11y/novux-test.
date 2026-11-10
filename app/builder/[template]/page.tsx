@@ -30,6 +30,12 @@ const FONTS = `
   }
 
   html { background: var(--bg); color: var(--text); }
+  .step-panel { min-width: 0; }
+  .step-panel__number { min-width: 0; }
+  @media (max-width: 640px) {
+    .step-panel { grid-template-columns: minmax(0, 1fr) !important; gap: 1rem !important; }
+    .step-panel__number { font-size: 2rem !important; color: var(--accent) !important; }
+  }
   ::selection { background: var(--accent); color: #000; }
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -101,9 +107,9 @@ function StepPanel({ children, stepNum }: { children: React.ReactNode; stepNum: 
     gsap.fromTo(ref.current, { opacity: 0, clipPath: 'inset(0 0 100% 0)' }, { opacity: 1, clipPath: 'inset(0 0 0% 0)', duration: 0.6, ease: 'power4.out' })
   }, [])
   return (
-    <div ref={ref} style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: '0 2.5rem', opacity: 0 }}>
+    <div ref={ref} className="step-panel" style={{ display: 'grid', gridTemplateColumns: '80px minmax(0, 1fr)', gap: '0 2.5rem', opacity: 0 }}>
       <div style={{ paddingTop: '0.25rem' }}>
-        <div style={{ fontFamily: 'var(--f-label)', fontSize: '6rem', lineHeight: 1, color: 'var(--border2)', userSelect: 'none' }}>
+        <div className="step-panel__number" style={{ fontFamily: 'var(--f-label)', fontSize: '6rem', lineHeight: 1, color: 'var(--border2)', userSelect: 'none' }}>
           {String(stepNum).padStart(2, '0')}
         </div>
       </div>
