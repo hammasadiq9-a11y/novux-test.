@@ -851,7 +851,7 @@ export default function BuilderPage() {
             )}
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(5)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel || !colorPalette || !typography} onClick={handleGenerate}>Generate website ✦</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel || !colorPalette || !typography} onClick={() => setStep(7)}>Review website brief →</Btn>
             </div>
           </StepPanel>
         )}
