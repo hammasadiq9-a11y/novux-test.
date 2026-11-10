@@ -57,7 +57,7 @@ test('structural audit accepts a semantically complete responsive page', () => {
 <style>@media (max-width: 700px) { main { padding: 1rem; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
 </head><body><nav aria-label="Main"><a href="#main">Main</a></nav>
-<main id="main"><h1>Make work easier to follow</h1><section id="features"><h2>Features</h2>
+<main id="main"><h1>Make work easier to follow</h1><section id="features" data-section="features"><h2>Features</h2>
 <img src="/feature.webp" alt="Workflow dashboard"></section>
 <form><label for="email">Email</label><input id="email" type="email"></form>
 </main></body></html>`
@@ -73,4 +73,17 @@ test('structural audit flags missing accessibility and responsive foundations', 
   assert.equal(audit.checks.labelledInputs, false)
   assert.equal(audit.checks.viewport, false)
   assert.ok(audit.warnings.length >= 5)
+})
+
+test('structural audit rejects missing or duplicate section identifiers', () => {
+  const html = `<!doctype html><html><head><title>Sample page</title>
+<meta name="description" content="A sufficiently descriptive summary for this sample website.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>@media (max-width: 700px) {} @media (prefers-reduced-motion: reduce) {}</style>
+</head><body><nav></nav><main><h1>Sample</h1>
+<section id="same" data-section="one"></section>
+<section id="same" data-section="two"></section>
+</main></body></html>`
+  const audit = auditGeneratedHtml(html)
+  assert.equal(audit.checks.sectionStructure, false)
 })
