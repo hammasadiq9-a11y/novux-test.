@@ -116,11 +116,11 @@ export default function OnboardingPage() {
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
 
       {/* Glow */}
-      <div style={{ position: 'absolute', width: '600px', height: '600px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(200,255,0,0.04) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', width: '600px', height: '600px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.04) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
 
       {/* Logo */}
       <div ref={logoRef} style={{ opacity: 0, marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
-        <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '1.75rem', fontWeight: 900, letterSpacing: '-0.03em', textAlign: 'center' }}>
+        <h1 style={{ fontFamily: "'Manrope', sans-serif", fontSize: '1.75rem', fontWeight: 900, letterSpacing: '-0.03em', textAlign: 'center' }}>
           NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
       </div>
@@ -141,14 +141,14 @@ export default function OnboardingPage() {
         {step.type === 'welcome' && (
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: '3rem', marginBottom: '1.5rem' }}>✦</div>
-            <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: 'clamp(1.75rem,5vw,2.5rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '1rem' }}>
+            <h2 style={{ fontFamily: "'Manrope', sans-serif", fontSize: 'clamp(1.75rem,5vw,2.5rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '1rem' }}>
               Welcome{userName ? `, ${userName}` : ''}.
             </h2>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '1rem', color: 'rgba(255,255,255,0.45)', lineHeight: 1.7, marginBottom: '2.5rem' }}>
               You just unlocked the fastest way to build websites for real businesses. Let&apos;s set you up in 60 seconds.
             </p>
             <button onClick={() => animateNext(() => setCurrentStep(1))}
-              style={{ width: '100%', padding: '1rem', backgroundColor: '#8B7CFF', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: 'pointer', letterSpacing: '-0.01em' }}>
+              style={{ width: '100%', padding: '1rem', backgroundColor: '#8B7CFF', color: '#000', fontFamily: "'Manrope', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: 'pointer', letterSpacing: '-0.01em' }}>
               Let&apos;s go →
             </button>
           </div>
@@ -158,7 +158,7 @@ export default function OnboardingPage() {
         {step.type === 'choice' && (
           <div>
             <div style={{ width: '32px', height: '3px', backgroundColor: '#8B7CFF', borderRadius: '99px', marginBottom: '1.5rem' }} />
-            <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: 'clamp(1.5rem,4vw,2rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '0.5rem' }}>
+            <h2 style={{ fontFamily: "'Manrope', sans-serif", fontSize: 'clamp(1.5rem,4vw,2rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '0.5rem' }}>
               {step.question}
             </h2>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', color: 'rgba(255,255,255,0.35)', marginBottom: '1.75rem' }}>
@@ -167,12 +167,12 @@ export default function OnboardingPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {step.options?.map(opt => (
                 <button key={opt.value} onClick={() => handleChoice(step.id, opt.value)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.25rem', backgroundColor: answers[step.id] === opt.value ? 'rgba(200,255,0,0.07)' : '#1a1a1a', border: `1px solid ${answers[step.id] === opt.value ? '#8B7CFF' : 'rgba(255,255,255,0.07)'}`, borderRadius: '14px', cursor: 'pointer', textAlign: 'left', transition: 'all 150ms' }}
-                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(200,255,0,0.3)')}
+                  style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.25rem', backgroundColor: answers[step.id] === opt.value ? 'rgba(139,124,255,0.07)' : '#1a1a1a', border: `1px solid ${answers[step.id] === opt.value ? '#8B7CFF' : 'rgba(255,255,255,0.07)'}`, borderRadius: '14px', cursor: 'pointer', textAlign: 'left', transition: 'all 150ms' }}
+                  onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(139,124,255,0.3)')}
                   onMouseLeave={e => (e.currentTarget.style.borderColor = answers[step.id] === opt.value ? '#8B7CFF' : 'rgba(255,255,255,0.07)')}>
                   <span style={{ fontSize: '1.5rem', flexShrink: 0 }}>{opt.emoji}</span>
                   <div>
-                    <p style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.925rem', color: '#fff', marginBottom: '0.2rem' }}>{opt.label}</p>
+                    <p style={{ fontFamily: "'Manrope', sans-serif", fontWeight: 700, fontSize: '0.925rem', color: '#fff', marginBottom: '0.2rem' }}>{opt.label}</p>
                     <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', color: 'rgba(255,255,255,0.35)' }}>{opt.desc}</p>
                   </div>
                 </button>
@@ -184,10 +184,10 @@ export default function OnboardingPage() {
         {/* Ready step */}
         {step.type === 'ready' && (
           <div style={{ textAlign: 'center' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(200,255,0,0.1)', border: '1px solid rgba(200,255,0,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', fontSize: '1.5rem' }}>
+            <div style={{ width: '56px', height: '56px', borderRadius: '16px', backgroundColor: 'rgba(139,124,255,0.1)', border: '1px solid rgba(139,124,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem', fontSize: '1.5rem' }}>
               ✦
             </div>
-            <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: 'clamp(1.75rem,5vw,2.25rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '1rem' }}>
+            <h2 style={{ fontFamily: "'Manrope', sans-serif", fontSize: 'clamp(1.75rem,5vw,2.25rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '1rem' }}>
               You&apos;re all set.
             </h2>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.95rem', color: 'rgba(255,255,255,0.4)', lineHeight: 1.7, marginBottom: '2rem' }}>
@@ -205,7 +205,7 @@ export default function OnboardingPage() {
               ))}
             </div>
             <button onClick={handleFinish} disabled={saving}
-              style={{ width: '100%', padding: '1rem', backgroundColor: saving ? 'rgba(200,255,0,0.5)' : '#8B7CFF', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: saving ? 'not-allowed' : 'pointer', letterSpacing: '-0.01em' }}>
+              style={{ width: '100%', padding: '1rem', backgroundColor: saving ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000', fontFamily: "'Manrope', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: saving ? 'not-allowed' : 'pointer', letterSpacing: '-0.01em' }}>
               {saving ? 'Setting up…' : 'Open my dashboard →'}
             </button>
           </div>
