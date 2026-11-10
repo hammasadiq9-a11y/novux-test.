@@ -54,11 +54,22 @@ function decodeRelevantHtmlEntities(value: string): string {
 }
 
 function hasNoDangerousUrls(html: string): boolean {
-  const attributes = [...html.matchAll(/\b(?:href|src|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<> \x60]+))/gi)]
+  // Nested srcdoc documents bypass the URL checks below and are not needed
+  // in generated marketing sites.
+  if (/\bsrcdoc\s*=/i.test(html)) return false
+
+  const attributes = [...html.matchAll(/\b(href|src|action|formaction|xlink:href|poster|cite|background)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<> \x60]+))/gi)]
   return attributes.every((match) => {
-    const rawValue = match[1] ?? match[2] ?? match[3] ?? ''
+    const attribute = match[1].toLowerCase()
+    const rawValue = match[3] ?? match[4] ?? match[5] ?? ''
     const normalized = decodeRelevantHtmlEntities(rawValue).replace(/[\u0000-\u0020\u007f]/g, '').toLowerCase()
-    return !normalized.startsWith('javascript:')
+
+    if (/^(?:javascript|vbscript):/.test(normalized)) return false
+    if (normalized.startsWith('data:')) {
+      return attribute === 'src' &&
+        /^data:image\/(?:png|gif|jpe?g|webp|avif);base64,/.test(normalized)
+    }
+    return true
   })
 }
 
