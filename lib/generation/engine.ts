@@ -1,3 +1,5 @@
+import { auditGenerationSafety } from './quality-gates'
+
 export type GenerationBrief = {
   businessName: string
   offering?: string
@@ -288,6 +290,7 @@ function hasUniqueSectionIdentifiers(html: string): boolean {
 }
 
 export function auditGeneratedHtml(html: string): HtmlQualityAudit {
+  const safetyAudit = auditGenerationSafety(html)
   const checks = {
     document: /<!doctype\s+html/i.test(html) && /<html[\s>]/i.test(html) && /<body[\s>]/i.test(html),
     title: /<title>[^<]{3,}<\/title>/i.test(html),
@@ -302,6 +305,7 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
     navigation: /<nav[\s>]/i.test(html),
     imageAlt: !/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(html),
     labelledInputs: hasAccessibleFormLabels(html),
+    ...safetyAudit.checks,
   }
   const warningMessages: Record<keyof typeof checks, string> = {
     document: 'Document structure is incomplete.',
@@ -316,6 +320,11 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
     navigation: 'A navigation landmark was not detected.',
     imageAlt: 'At least one image is missing an alt attribute.',
     labelledInputs: 'A form control may be missing an associated accessible label.',
+    htmlLanguage: 'The root HTML element needs a valid language declaration.',
+    internalAnchors: 'A navigation link is empty or points to a missing page section.',
+    namedLinks: 'A link needs readable text or an accessible name.',
+    noInlineEventHandlers: 'Inline event-handler attributes are not allowed.',
+    noDangerousUrls: 'A link, image or form uses a javascript: URL.',
   }
   const warnings = Object.entries(checks).flatMap(([name, passed]) =>
     passed ? [] : [warningMessages[name as keyof typeof checks]]
