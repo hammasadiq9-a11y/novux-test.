@@ -257,6 +257,22 @@ export type HtmlQualityAudit = {
   warnings: string[]
 }
 
+function hasAccessibleFormLabels(html: string): boolean {
+  const controls = html.match(/<(?:input|textarea|select)\b[^>]*>/gi) ?? []
+  const labelledIds = [...html.matchAll(/<label\b[^>]*\bfor=["']([^"']+)["']/gi)].map((match) => match[1])
+
+  return controls.every((control) => {
+    if (/\btype=["'](?:hidden|submit|button|reset)["']/i.test(control)) return true
+    if (/\baria-label\s*=|\baria-labelledby\s*=/i.test(control)) return true
+    const id = control.match(/\bid=["']([^"']+)["']/i)?.[1]
+    if (id && labelledIds.includes(id)) return true
+
+    const index = html.indexOf(control)
+    const before = html.slice(Math.max(0, index - 120), index)
+    return /<label\b[^>]*>\s*$/i.test(before)
+  })
+}
+
 export function auditGeneratedHtml(html: string): HtmlQualityAudit {
   const checks = {
     document: /<!doctype\s+html/i.test(html) && /<html[\s>]/i.test(html) && /<body[\s>]/i.test(html),
@@ -271,7 +287,7 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
     sectionIds: /<section[^>]+id=["'][^"']+["']/i.test(html),
     navigation: /<nav[\s>]/i.test(html),
     imageAlt: !/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(html),
-    labelledInputs: !/<input\b(?![^>]*\b(?:aria-label|aria-labelledby|id\s*=)[^>]*>)/i.test(html),
+    labelledInputs: hasAccessibleFormLabels(html),
   }
   const warnings = Object.entries(checks)
     .filter(([, passed]) => !passed)
@@ -287,7 +303,7 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
       sectionIds: 'Sections should have stable IDs for navigation and editing.',
       navigation: 'A navigation landmark was not detected.',
       imageAlt: 'At least one image is missing an alt attribute.',
-      labelledInputs: 'An input may be missing an accessible label or identifier.',
+      labelledInputs: 'A form control may be missing an associated accessible label.',
     }[name]))
   const score = Math.round((Object.values(checks).filter(Boolean).length / Object.keys(checks).length) * 100)
   return { score, checks, warnings }
