@@ -24,6 +24,22 @@ test('classifies the six core benchmark industries', () => {
   }
 })
 
+test('respects explicit industry selections from the builder', () => {
+  const industries = [
+    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',
+    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
+    'community', 'local-business', 'other',
+  ]
+  for (const industry of industries) {
+    const blueprint = buildDesignBlueprint({
+      businessName: 'Test business',
+      template: industry,
+      offering: 'A general business offering',
+    })
+    assert.equal(blueprint.industry, industry)
+  }
+})
+
 test('produces distinct page structures for different industries', () => {
   const structures = briefs.map((brief) =>
     buildDesignBlueprint({ businessName: 'Test business', ...brief }).sections.map((section) => section.id).join(',')
