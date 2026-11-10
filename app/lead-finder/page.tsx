@@ -6,31 +6,32 @@ import gsap from 'gsap'
 import { supabase } from '@/lib/supabase'
 
 const FONTS = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
-  @import url('https://api.fontshare.com/v2/css?f[]=clash-display@600,700&f[]=satoshi@400,500,600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:         #050505;
-    --surface:    #0f0f0f;
-    --surface2:   #161616;
-    --border:     rgba(255,255,255,0.07);
-    --border2:    rgba(255,255,255,0.12);
-    --text:       #EFEFEF;
-    --muted:      rgba(239,239,239,0.35);
-    --accent:     #E8FF47;
-    --accent-dim: rgba(232,255,71,0.07);
-    --accent-mid: rgba(232,255,71,0.16);
-    --danger:     #FF4D4D;
-    --f-display:  'Clash Display', sans-serif;
-    --f-label:    'Bebas Neue', sans-serif;
-    --f-body:     'Satoshi', sans-serif;
+    --bg: #0B0D14;
+    --surface: #121522;
+    --surface2: #191D2E;
+    --border: rgba(255,255,255,0.075);
+    --border2: rgba(255,255,255,0.14);
+    --text: #F4F5FC;
+    --muted: rgba(226,229,245,0.58);
+    --accent: #8B7CFF;
+    --accent-dim: rgba(139,124,255,0.10);
+    --accent-mid: rgba(139,124,255,0.19);
+    --danger: #FF647C;
+    --warn: #FFB86B;
+    --success: #62D6A5;
+    --f-display: 'Manrope', sans-serif;
+    --f-label: 'DM Mono', monospace;
+    --f-body: 'DM Sans', sans-serif;
   }
 
   html, body { background: var(--bg); color: var(--text); }
-  ::selection { background: var(--accent); color: #000; }
-  ::-webkit-scrollbar { width: 4px; }
+  ::selection { background: var(--accent); color: #fff; }
+  ::-webkit-scrollbar { width: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
 `
