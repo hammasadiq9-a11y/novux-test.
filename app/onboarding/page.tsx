@@ -99,8 +99,8 @@ export default function OnboardingPage() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#0a0a0a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ width: '36px', height: '36px', borderRadius: '50%', borderTop: '2px solid #C8FF00', borderRight: '2px solid transparent', borderBottom: '2px solid transparent', borderLeft: '2px solid transparent', animation: 'spin 0.9s linear infinite' }} />
+      <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ width: '36px', height: '36px', borderRadius: '50%', borderTop: '2px solid #8B7CFF', borderRight: '2px solid transparent', borderBottom: '2px solid transparent', borderLeft: '2px solid transparent', animation: 'spin 0.9s linear infinite' }} />
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     )
@@ -110,7 +110,7 @@ export default function OnboardingPage() {
   const progress = ((currentStep) / (steps.length - 1)) * 100
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0a0a0a', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
 
       {/* Background grid */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
@@ -121,7 +121,7 @@ export default function OnboardingPage() {
       {/* Logo */}
       <div ref={logoRef} style={{ opacity: 0, marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
         <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '1.75rem', fontWeight: 900, letterSpacing: '-0.03em', textAlign: 'center' }}>
-          NOV<span style={{ color: '#C8FF00' }}>UX</span>
+          NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
       </div>
 
@@ -129,7 +129,7 @@ export default function OnboardingPage() {
       {currentStep > 0 && currentStep < steps.length - 1 && (
         <div style={{ width: '100%', maxWidth: '480px', marginBottom: '2rem' }}>
           <div style={{ height: '2px', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: '99px', overflow: 'hidden' }}>
-            <div style={{ height: '100%', backgroundColor: '#C8FF00', width: `${progress}%`, borderRadius: '99px', transition: 'width 400ms ease' }} />
+            <div style={{ height: '100%', backgroundColor: '#8B7CFF', width: `${progress}%`, borderRadius: '99px', transition: 'width 400ms ease' }} />
           </div>
         </div>
       )}
@@ -148,7 +148,7 @@ export default function OnboardingPage() {
               You just unlocked the fastest way to build websites for real businesses. Let&apos;s set you up in 60 seconds.
             </p>
             <button onClick={() => animateNext(() => setCurrentStep(1))}
-              style={{ width: '100%', padding: '1rem', backgroundColor: '#C8FF00', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: 'pointer', letterSpacing: '-0.01em' }}>
+              style={{ width: '100%', padding: '1rem', backgroundColor: '#8B7CFF', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: 'pointer', letterSpacing: '-0.01em' }}>
               Let&apos;s go →
             </button>
           </div>
@@ -157,7 +157,7 @@ export default function OnboardingPage() {
         {/* Choice step */}
         {step.type === 'choice' && (
           <div>
-            <div style={{ width: '32px', height: '3px', backgroundColor: '#C8FF00', borderRadius: '99px', marginBottom: '1.5rem' }} />
+            <div style={{ width: '32px', height: '3px', backgroundColor: '#8B7CFF', borderRadius: '99px', marginBottom: '1.5rem' }} />
             <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: 'clamp(1.5rem,4vw,2rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '0.5rem' }}>
               {step.question}
             </h2>
@@ -167,9 +167,9 @@ export default function OnboardingPage() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {step.options?.map(opt => (
                 <button key={opt.value} onClick={() => handleChoice(step.id, opt.value)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.25rem', backgroundColor: answers[step.id] === opt.value ? 'rgba(200,255,0,0.07)' : '#1a1a1a', border: `1px solid ${answers[step.id] === opt.value ? '#C8FF00' : 'rgba(255,255,255,0.07)'}`, borderRadius: '14px', cursor: 'pointer', textAlign: 'left', transition: 'all 150ms' }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem 1.25rem', backgroundColor: answers[step.id] === opt.value ? 'rgba(200,255,0,0.07)' : '#1a1a1a', border: `1px solid ${answers[step.id] === opt.value ? '#8B7CFF' : 'rgba(255,255,255,0.07)'}`, borderRadius: '14px', cursor: 'pointer', textAlign: 'left', transition: 'all 150ms' }}
                   onMouseEnter={e => (e.currentTarget.style.borderColor = 'rgba(200,255,0,0.3)')}
-                  onMouseLeave={e => (e.currentTarget.style.borderColor = answers[step.id] === opt.value ? '#C8FF00' : 'rgba(255,255,255,0.07)')}>
+                  onMouseLeave={e => (e.currentTarget.style.borderColor = answers[step.id] === opt.value ? '#8B7CFF' : 'rgba(255,255,255,0.07)')}>
                   <span style={{ fontSize: '1.5rem', flexShrink: 0 }}>{opt.emoji}</span>
                   <div>
                     <p style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.925rem', color: '#fff', marginBottom: '0.2rem' }}>{opt.label}</p>
@@ -205,7 +205,7 @@ export default function OnboardingPage() {
               ))}
             </div>
             <button onClick={handleFinish} disabled={saving}
-              style={{ width: '100%', padding: '1rem', backgroundColor: saving ? 'rgba(200,255,0,0.5)' : '#C8FF00', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: saving ? 'not-allowed' : 'pointer', letterSpacing: '-0.01em' }}>
+              style={{ width: '100%', padding: '1rem', backgroundColor: saving ? 'rgba(200,255,0,0.5)' : '#8B7CFF', color: '#000', fontFamily: "'Syne', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: saving ? 'not-allowed' : 'pointer', letterSpacing: '-0.01em' }}>
               {saving ? 'Setting up…' : 'Open my dashboard →'}
             </button>
           </div>
