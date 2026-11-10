@@ -73,34 +73,49 @@ export default function AuthPage() {
   }
 
   const handleSubmit = async () => {
-    setError(''); setSuccess('')
+    if (loading) return
+    setError('')
+    setSuccess('')
 
-    if (mode === 'forgot') {
-      if (!email) { setError('Please enter your email.'); return }
-      setLoading(true)
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
-      })
-      setLoading(false)
-      if (error) setError(error.message)
-      else setSuccess('Check your email for a password reset link.')
+    const normalizedEmail = email.trim()
+    if (!normalizedEmail) { setError('Please enter your email.'); return }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      setError('Enter a valid email address.')
       return
     }
+    if (mode !== 'forgot' && !password) { setError('Please enter your password.'); return }
+    if (mode === 'signup' && !name.trim()) { setError('Please enter your name.'); return }
 
-    if (!email || !password) { setError('Please fill in all fields.'); return }
-    if (mode === 'signup' && !name) { setError('Please enter your name.'); return }
     setLoading(true)
+    try {
+      if (mode === 'forgot') {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+          redirectTo: `${window.location.origin}/auth/reset-password`,
+        })
+        if (resetError) throw resetError
+        setSuccess('If an account exists for that email, a password reset link will be sent.')
+        return
+      }
 
-    if (mode === 'login') {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) { setError(error.message); setLoading(false) }
-    } else {
-      const { error } = await supabase.auth.signUp({
-        email, password,
-        options: { data: { full_name: name } },
-      })
-      if (error) { setError(error.message); setLoading(false) }
-      else { router.push('/onboarding') }
+      if (mode === 'login') {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        })
+        if (signInError) throw signInError
+      } else {
+        const { error: signUpError } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password,
+          options: { data: { full_name: name.trim() } },
+        })
+        if (signUpError) throw signUpError
+        router.push('/onboarding')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Authentication failed. Please try again.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -156,7 +171,9 @@ export default function AuthPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+    <div className="auth-shell" style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+
+      <style>{`.auth-card{padding:2.5rem!important}@media(max-width:560px){.auth-shell{padding:1.25rem!important}.auth-card{padding:1.5rem!important;border-radius:18px!important}.auth-logo{margin-bottom:1.5rem!important}}@media(prefers-reduced-motion:reduce){.auth-shell *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}`}</style>
 
       {/* Background grid */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
@@ -165,7 +182,7 @@ export default function AuthPage() {
       <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', transition: 'opacity 400ms', opacity: cardHovered ? 1 : 0.6 }} />
 
       {/* Logo */}
-      <div ref={logoRef} style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
+      <div ref={logoRef} className="auth-logo" style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
         <h1 style={{ fontFamily: "'Manrope', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff' }}>
           NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
@@ -175,7 +192,7 @@ export default function AuthPage() {
       </div>
 
       {/* Card */}
-      <div ref={cardRef}
+      <div ref={cardRef} className="auth-card"
         onMouseEnter={() => setCardHovered(true)}
         onMouseLeave={() => setCardHovered(false)}
         style={{
@@ -202,8 +219,8 @@ export default function AuthPage() {
 
           {mode === 'signup' && (
             <div>
-              <label style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>Full Name</label>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)}
+              <label htmlFor="auth-name" style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>Full Name</label>
+              <input id="auth-name" type="text" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
                 onFocus={() => setFocusedField('name')}
                 onBlur={() => setFocusedField('')}
@@ -213,8 +230,8 @@ export default function AuthPage() {
           )}
 
           <div>
-            <label style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+            <label htmlFor="auth-email" style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>Email</label>
+            <input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               onFocus={() => setFocusedField('email')}
               onBlur={() => setFocusedField('')}
@@ -225,7 +242,7 @@ export default function AuthPage() {
           {mode !== 'forgot' && (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                <label style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em' }}>Password</label>
+                <label htmlFor="auth-password" style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em' }}>Password</label>
                 {mode === 'login' && (
                   <button onClick={() => switchMode('forgot')}
                     style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', padding: 0, transition: 'color 200ms' }}
@@ -235,7 +252,7 @@ export default function AuthPage() {
                   </button>
                 )}
               </div>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+              <input id="auth-password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required value={password} onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField('')}
@@ -247,12 +264,12 @@ export default function AuthPage() {
 
         {/* Error / Success */}
         {error && (
-          <div style={{ backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+          <div role="alert" style={{ backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#ef4444' }}>{error}</p>
           </div>
         )}
         {success && (
-          <div style={{ backgroundColor: 'rgba(139,124,255,0.06)', border: '1px solid rgba(139,124,255,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+          <div role="status" aria-live="polite" style={{ backgroundColor: 'rgba(139,124,255,0.06)', border: '1px solid rgba(139,124,255,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#8B7CFF' }}>{success}</p>
           </div>
         )}
