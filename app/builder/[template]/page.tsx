@@ -158,7 +158,7 @@ function LoadingView({ count }: { count: number }) {
     if (!linesRef.current) return
     gsap.fromTo(linesRef.current.children, { opacity: 0, x: -16 }, { opacity: 1, x: 0, stagger: 0.22, delay: 0.5, duration: 0.5, ease: 'power3.out' })
   }, [])
-  const steps = ['Interpreting your brief', 'Designing layout systems', 'Writing conversion copy', 'Composing GSAP animations', 'Optimising for all devices']
+  const steps = ['Understanding your business', 'Choosing a design direction', 'Building the page structure', 'Writing specific content', 'Checking responsive and accessible foundations']
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ maxWidth: '480px', width: '100%', padding: '2rem' }}>
@@ -169,10 +169,10 @@ function LoadingView({ count }: { count: number }) {
         <Rule style={{ marginBottom: '2rem' }} />
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.5rem' }}>
           <span style={{ fontFamily: 'var(--f-label)', fontSize: '5rem', lineHeight: 1, color: 'var(--accent)' }}>{count}</span>
-          <span style={{ fontFamily: 'var(--f-label)', fontSize: '2rem', color: 'var(--border2)' }}>/ 2</span>
+          <span style={{ fontFamily: 'var(--f-label)', fontSize: '2rem', color: 'var(--border2)' }}>/ 1</span>
         </div>
         <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.875rem', color: 'var(--muted)', marginBottom: '3rem' }}>
-          {count === 0 ? 'Generating your variations…' : count === 1 ? 'First variation ready — finishing second…' : 'Both variations ready.'}
+          {count === 0 ? 'Preparing your website…' : 'Your first design is ready.'}
         </p>
         <Rule style={{ marginBottom: '2rem' }} />
         <div ref={linesRef} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -202,13 +202,13 @@ function VariationPicker({ variations, onPick, onRegenerate }: { variations: str
       <style>{FONTS}</style>
       <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
         <div ref={headerRef} style={{ marginBottom: '4rem', opacity: 0 }}>
-          <Label style={{ display: 'block', marginBottom: '1rem' }}>STEP 7 — CHOOSE YOUR VARIATION</Label>
+          <Label style={{ display: 'block', marginBottom: '1rem' }}>STEP 7 — REVIEW YOUR WEBSITE</Label>
           <Rule style={{ marginBottom: '2rem' }} />
           <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.5rem, 6vw, 5rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, color: 'var(--text)' }}>
-            Two sites.<br /><span style={{ color: 'var(--accent)' }}>Pick one.</span>
+            One considered direction.<br /><span style={{ color: 'var(--accent)' }}>Built for your brief.</span>
           </h2>
         </div>
-        <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '3rem' }}>
+        <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 640px)', justifyContent: 'center', gap: '1.5rem', marginBottom: '3rem' }}>
           {variations.map((html, i) => (
             <div key={i} onClick={() => onPick(html)} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}
               style={{ borderRadius: '16px', overflow: 'hidden', border: `1px solid ${hovered === i ? 'rgba(232,255,71,0.35)' : 'var(--border)'}`, backgroundColor: 'var(--surface)', cursor: 'pointer', transition: 'border-color 250ms, transform 300ms', transform: hovered === i ? 'translateY(-6px)' : 'translateY(0)', opacity: 0 }}>
@@ -628,9 +628,9 @@ export default function BuilderPage() {
   const handleGenerate = async () => {
     setIsError(false); setStep(7); setReadyCount(0)
     try {
-      const results = await Promise.all([generateOne(), generateOne()])
-      setVariations(results.map(r => r.html))
-      setCurrentState(results[0].state)
+      const result = await generateOne()
+      setVariations([result.html])
+      setCurrentState(result.state)
       setStep(8)
     } catch (err: unknown) {
       console.error(err); setIsError(true); setStep(6)
@@ -670,7 +670,7 @@ export default function BuilderPage() {
   }
 
   if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
-  if (step === 8 && variations.length === 2) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
+  if (step === 8 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
   return (
@@ -794,7 +794,7 @@ export default function BuilderPage() {
             )}
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(5)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel} onClick={handleGenerate}>Generate 2 Variations ✦</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel} onClick={handleGenerate}>Generate website ✦</Btn>
             </div>
           </StepPanel>
         )}
