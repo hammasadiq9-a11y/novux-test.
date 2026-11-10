@@ -1,4 +1,4 @@
-import { auditGenerationSafety } from './quality-gates'
+import { auditGenerationSafety } from './quality-gates.ts'
 
 export type GenerationBrief = {
   businessName: string
