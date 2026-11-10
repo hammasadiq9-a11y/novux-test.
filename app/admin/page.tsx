@@ -19,7 +19,7 @@ const FONTS = `
     --border2:    rgba(255,255,255,0.12);
     --text:       #EFEFEF;
     --muted:      rgba(239,239,239,0.35);
-    --accent:     #E8FF47;
+    --accent:     #8B7CFF;
     --accent-dim: rgba(232,255,71,0.07);
     --accent-mid: rgba(232,255,71,0.16);
     --danger:     #FF4D4D;
