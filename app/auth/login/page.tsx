@@ -69,7 +69,7 @@ export default function AuthPage() {
   }
   const onBtnEnter = () => {
     if (!btnRef.current || loading) return
-    btnRef.current.style.boxShadow = '0 0 32px rgba(200,255,0,0.4)'
+    btnRef.current.style.boxShadow = '0 0 32px rgba(139,124,255,0.4)'
   }
 
   const handleSubmit = async () => {
@@ -106,7 +106,7 @@ export default function AuthPage() {
 
   const inputStyle = (focused: boolean): React.CSSProperties => ({
     width: '100%', backgroundColor: '#1a1a1a',
-    border: `1px solid ${focused ? '#C8FF00' : 'rgba(255,255,255,0.08)'}`,
+    border: `1px solid ${focused ? '#8B7CFF' : 'rgba(255,255,255,0.08)'}`,
     borderRadius: '10px', padding: '0.875rem 1.125rem',
     color: '#ffffff', fontSize: '0.9375rem', outline: 'none',
     fontFamily: "'Inter', sans-serif", transition: 'border-color 200ms',
@@ -124,7 +124,7 @@ export default function AuthPage() {
       <>
         Don&apos;t have an account?{' '}
         <button onClick={() => switchMode('signup')}
-          style={{ background: 'none', border: 'none', color: '#C8FF00', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, padding: 0 }}>
+          style={{ background: 'none', border: 'none', color: '#8B7CFF', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, padding: 0 }}>
           Sign up
         </button>
       </>
@@ -133,7 +133,7 @@ export default function AuthPage() {
       <>
         Already have an account?{' '}
         <button onClick={() => switchMode('login')}
-          style={{ background: 'none', border: 'none', color: '#C8FF00', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, padding: 0 }}>
+          style={{ background: 'none', border: 'none', color: '#8B7CFF', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, padding: 0 }}>
           Sign in
         </button>
       </>
@@ -142,7 +142,7 @@ export default function AuthPage() {
       <>
         Remembered it?{' '}
         <button onClick={() => switchMode('login')}
-          style={{ background: 'none', border: 'none', color: '#C8FF00', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, padding: 0 }}>
+          style={{ background: 'none', border: 'none', color: '#8B7CFF', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, padding: 0 }}>
           Back to sign in
         </button>
       </>
@@ -156,18 +156,18 @@ export default function AuthPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0a0a0a', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
 
       {/* Background grid */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
 
       {/* Glow */}
-      <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(200,255,0,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', transition: 'opacity 400ms', opacity: cardHovered ? 1 : 0.6 }} />
+      <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', transition: 'opacity 400ms', opacity: cardHovered ? 1 : 0.6 }} />
 
       {/* Logo */}
       <div ref={logoRef} style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
         <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff' }}>
-          NOV<span style={{ color: '#C8FF00' }}>UX</span>
+          NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
         <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginTop: '0.375rem' }}>
           Build Different
@@ -181,9 +181,9 @@ export default function AuthPage() {
         style={{
           opacity: 0, width: '100%', maxWidth: '420px',
           backgroundColor: '#111111',
-          border: `1px solid ${cardHovered ? 'rgba(200,255,0,0.2)' : 'rgba(255,255,255,0.07)'}`,
+          border: `1px solid ${cardHovered ? 'rgba(139,124,255,0.2)' : 'rgba(255,255,255,0.07)'}`,
           borderRadius: '24px', padding: '2.5rem',
-          boxShadow: cardHovered ? '0 0 60px rgba(200,255,0,0.06), 0 32px 80px rgba(0,0,0,0.5)' : '0 32px 80px rgba(0,0,0,0.5)',
+          boxShadow: cardHovered ? '0 0 60px rgba(139,124,255,0.06), 0 32px 80px rgba(0,0,0,0.5)' : '0 32px 80px rgba(0,0,0,0.5)',
           transition: 'border-color 350ms, box-shadow 350ms',
         }}>
 
@@ -229,7 +229,7 @@ export default function AuthPage() {
                 {mode === 'login' && (
                   <button onClick={() => switchMode('forgot')}
                     style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', padding: 0, transition: 'color 200ms' }}
-                    onMouseEnter={(e) => (e.currentTarget.style.color = '#C8FF00')}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = '#8B7CFF')}
                     onMouseLeave={(e) => (e.currentTarget.style.color = 'rgba(255,255,255,0.3)')}>
                     Forgot password?
                   </button>
@@ -252,15 +252,15 @@ export default function AuthPage() {
           </div>
         )}
         {success && (
-          <div style={{ backgroundColor: 'rgba(200,255,0,0.06)', border: '1px solid rgba(200,255,0,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
-            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#C8FF00' }}>{success}</p>
+          <div style={{ backgroundColor: 'rgba(139,124,255,0.06)', border: '1px solid rgba(139,124,255,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#8B7CFF' }}>{success}</p>
           </div>
         )}
 
         {/* Submit */}
         <button ref={btnRef} onClick={handleSubmit} disabled={loading}
           onMouseMove={onBtnMove} onMouseEnter={onBtnEnter} onMouseLeave={onBtnLeave}
-          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(200,255,0,0.5)' : '#C8FF00', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
+          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
           {loading ? 'Please wait…' : btnLabels[mode]}
         </button>
 
