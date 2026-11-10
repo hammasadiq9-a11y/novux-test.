@@ -755,11 +755,15 @@ export default function BuilderPage() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
       <style>{FONTS}</style>
-      <nav ref={navRef} style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.9)' }}>
-        <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.3rem', letterSpacing: '0.06em', cursor: 'pointer' }} onClick={() => router.push('/')}>
+      <style>{`.builder-nav{padding:.85rem 2.5rem!important;gap:1rem}.builder-nav-actions{display:flex;align-items:center;gap:.5rem}@media(max-width:640px){.builder-nav{padding:.75rem 1rem!important}.builder-nav-actions{gap:.25rem}.builder-nav-actions button{font-size:.72rem!important;padding:.45rem .6rem!important}}`}</style>
+      <nav ref={navRef} className="builder-nav" style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.94)' }}>
+        <span style={{ fontFamily: 'var(--f-display)', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.07em', cursor: 'pointer' }} onClick={() => router.push('/dashboard')}>
           NOV<span style={{ color: 'var(--accent)' }}>UX</span>
         </span>
-        <Btn variant="ghost" size="sm" onClick={() => router.push('/templates')}>← Templates</Btn>
+        <div className="builder-nav-actions">
+          <Btn variant="ghost" size="sm" onClick={() => router.push('/dashboard')}>Dashboard</Btn>
+          <Btn variant="ghost" size="sm" onClick={() => router.push('/templates')}>← Templates</Btn>
+        </div>
       </nav>
 
       <main style={{ maxWidth: '680px', margin: '0 auto', padding: '5rem 2rem 10rem' }}>
