@@ -502,7 +502,10 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     } catch (error) {
       setRevInput(msg)
       setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? error.message : 'Request failed. Check your connection. Your instruction has been restored so you can retry.' }])
-    } finally { setIsRevising(  const downloadHTML = () => {
+    } finally { setIsRevising(false) }
+  }
+
+  const downloadHTML = () => {
     const objectUrl = URL.createObjectURL(new Blob([currentCode], { type: 'text/html' }))
     const a = Object.assign(document.createElement('a'), { href: objectUrl, download: `${businessName.toLowerCase().replace(/\s+/g, '-')}.html` })
     a.click()
