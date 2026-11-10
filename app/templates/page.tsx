@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, Suspense } from 'react'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -125,6 +125,10 @@ function TemplateCard({ template, prefill, cardIndex }: {
   return (
     <div
       ref={ref}
+      role="button"
+      tabIndex={0}
+      aria-label={`Use the ${template.name} template`}
+      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleClick() } }}
       onClick={handleClick}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
@@ -194,6 +198,7 @@ function FilterPill({ label, active, onClick, count }: {
   return (
     <button
       onClick={onClick}
+      aria-pressed={active}
       style={{
         fontFamily: 'var(--f-body)',
         fontSize: '0.78rem',
@@ -243,7 +248,8 @@ function TemplatesPage() {
 
   const filtered = templates.filter(t => {
     const matchCat    = activeCategory === 'All' || t.category === activeCategory
-    const matchSearch = search === '' || t.name.toLowerCase().includes(search.toLowerCase()) || t.description.toLowerCase().includes(search.toLowerCase())
+    const query = search.trim().toLowerCase()
+    const matchSearch = query === '' || t.name.toLowerCase().includes(query) || t.description.toLowerCase().includes(query) || t.category.toLowerCase().includes(query)
     return matchCat && matchSearch
   })
 
@@ -253,7 +259,7 @@ function TemplatesPage() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
       <style>{FONTS}</style>
-      <style>{`.app-nav-links{display:flex;align-items:center;gap:.35rem}.app-nav-link{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:.55rem .8rem;font:600 .8rem var(--f-body);cursor:pointer}.app-nav-link:hover,.app-nav-link[aria-current=page]{color:var(--text);background:var(--accent-dim);border-color:var(--border)}.app-nav-toggle{display:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:.55rem .75rem;font:600 .8rem var(--f-body)}.app-mobile-menu{display:none}@media(max-width:760px){.app-nav-links{display:none}.app-nav-toggle{display:inline-flex}.app-mobile-menu{display:flex;flex-direction:column;gap:.3rem;padding:.75rem 1rem;border-bottom:1px solid var(--border);background:rgba(11,13,20,.97)}.app-mobile-menu .app-nav-link{text-align:left;width:100%;padding:.75rem}.app-nav{padding:.8rem 1rem!important}}`}</style>
+      <style>{`.app-nav-links{display:flex;align-items:center;gap:.35rem}.app-nav-link{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:.55rem .8rem;font:600 .8rem var(--f-body);cursor:pointer}.app-nav-link:hover,.app-nav-link[aria-current=page]{color:var(--text);background:var(--accent-dim);border-color:var(--border)}.app-nav-toggle{display:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:.55rem .75rem;font:600 .8rem var(--f-body)}.app-mobile-menu{display:none}@media(max-width:760px){.app-nav-links{display:none}.app-nav-toggle{display:inline-flex}.app-mobile-menu{display:flex;flex-direction:column;gap:.3rem;padding:.75rem 1rem;border-bottom:1px solid var(--border);background:rgba(11,13,20,.97)} .app-mobile-menu .app-nav-link{text-align:left;width:100%;padding:.75rem}.app-nav{padding:.8rem 1rem!important}.templates-hero-grid{grid-template-columns:1fr auto}.templates-filter-row{align-items:flex-start!important}.templates-category-list{max-width:100%}}@media(max-width:560px){.templates-hero-grid{grid-template-columns:1fr!important;gap:1rem!important}.templates-hero-grid p{text-align:left!important;max-width:100%!important}.templates-category-list{overflow-x:auto;flex-wrap:nowrap!important;padding:0 0 .5rem;scrollbar-width:thin}.templates-category-list button{flex-shrink:0}.templates-grid{grid-template-columns:1fr!important}}`}</style>
 
       {/* ── Nav ── */}
       <nav ref={navRef} className="app-nav" style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '0.85rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.94)' }}>
@@ -294,7 +300,7 @@ function TemplatesPage() {
           <Label style={{ display: 'block', marginBottom: '1.25rem' }}>STEP 1 OF 6 — CHOOSE A TEMPLATE</Label>
           <Rule style={{ marginBottom: '2rem' }} />
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'end', gap: '2rem' }}>
+          <div className="templates-hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'end', gap: '2rem' }}>
             <h1 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(3rem,7vw,5.5rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.92, color: 'var(--text)' }}>
               Pick a<br />
               <span style={{ color: 'var(--accent)' }}>starting</span><br />
@@ -309,11 +315,12 @@ function TemplatesPage() {
         {/* ── Filters ── */}
         <div ref={filterRef} style={{ opacity: 0, marginBottom: '3rem' }}>
           <Rule style={{ marginBottom: '1.5rem' }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+          <div className="templates-filter-row" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
             {/* Search */}
             <div style={{ position: 'relative', flex: '1', minWidth: '200px', maxWidth: '320px' }}>
               <span style={{ position: 'absolute', left: '0.875rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', fontSize: '0.8rem', pointerEvents: 'none' }}>⌕</span>
               <input
+                aria-label="Search templates by name, description, or category"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search templates…"
@@ -324,7 +331,7 @@ function TemplatesPage() {
             </div>
 
             {/* Category pills */}
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <div className="templates-category-list" style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
               {CATEGORIES.map(cat => (
                 <FilterPill
                   key={cat}
@@ -346,7 +353,7 @@ function TemplatesPage() {
 
         {/* ── Grid ── */}
         {filtered.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1px', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden', backgroundColor: 'var(--border)' }}>
+          <div className="templates-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1px', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden', backgroundColor: 'var(--border)' }}>
             {filtered.map((t, i) => (
               <div key={t.id} style={{ backgroundColor: 'var(--bg)' }}>
                 <TemplateCard template={t} prefill={prefill} cardIndex={i} />
@@ -356,7 +363,8 @@ function TemplatesPage() {
         ) : (
           <div style={{ padding: '6rem 0', textAlign: 'center' }}>
             <p style={{ fontFamily: 'var(--f-label)', fontSize: '4rem', color: 'var(--border2)', marginBottom: '1rem' }}>∅</p>
-            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.9rem', color: 'var(--muted)' }}>No templates match &quot;{search}&quot;.</p>
+            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.9rem', color: 'var(--muted)', marginBottom: '1rem' }}>No templates match &quot;{search}&quot;.</p>
+            <button onClick={() => { setSearch(''); setActiveCategory('All') }} style={{ border: '1px solid var(--border2)', background: 'var(--surface)', color: 'var(--text)', borderRadius: '8px', padding: '.65rem 1rem', cursor: 'pointer', fontFamily: 'var(--f-body)', fontWeight: 600 }}>Clear filters</button>
           </div>
         )}
       </main>
