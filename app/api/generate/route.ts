@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, rateLimitAsync, validateText, validateHtml, readJsonBody } from '@/lib/server-auth'
 import {
   auditGeneratedHtml,
+  hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
   type GenerationBrief,
@@ -207,7 +208,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
     }
 
     const qualityAudit = auditGeneratedHtml(clean)
-    if (qualityAudit.score < 55) {
+    if (qualityAudit.score < 55 || hasCriticalGenerationSafetyFailures(qualityAudit)) {
       console.warn('Generated website failed structural quality gate:', qualityAudit.warnings)
       await releaseReservation()
       return NextResponse.json({
