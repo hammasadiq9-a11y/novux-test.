@@ -52,16 +52,28 @@ export default function ResetPasswordPage() {
   }
 
   const handleReset = async () => {
-    setError(''); setSuccess('')
+    if (loading) return
+    setError('')
+    setSuccess('')
+    if (!validSession) {
+      setError('This password reset link is invalid or has expired. Request a new one.')
+      return
+    }
     if (!password || !confirm) { setError('Please fill in both fields.'); return }
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return }
     if (password !== confirm) { setError('Passwords do not match.'); return }
+
     setLoading(true)
-    const { error } = await supabase.auth.updateUser({ password })
-    setLoading(false)
-    if (error) { setError(error.message); return }
-    setSuccess('Password updated! Redirecting…')
-    setTimeout(() => router.push('/dashboard'), 1800)
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password })
+      if (updateError) throw updateError
+      setSuccess('Password updated. Redirecting to your dashboard…')
+      window.setTimeout(() => router.replace('/dashboard'), 1200)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update your password. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const inputStyle = (focused: boolean): React.CSSProperties => ({
@@ -74,12 +86,14 @@ export default function ResetPasswordPage() {
   })
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+    <div className="reset-shell" style={{ minHeight: '100vh', backgroundColor: '#0B0D14', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+
+      <style>{`.reset-card{padding:2.5rem!important}@media(max-width:560px){.reset-shell{padding:1.25rem!important}.reset-card{padding:1.5rem!important;border-radius:18px!important}.reset-logo{margin-bottom:1.5rem!important}}@media(prefers-reduced-motion:reduce){.reset-shell *{transition-duration:.01ms!important;animation-duration:.01ms!important}}`}</style>
 
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', opacity: cardHovered ? 1 : 0.6, transition: 'opacity 400ms' }} />
 
-      <div ref={logoRef} style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
+      <div ref={logoRef} className="reset-logo" style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
         <h1 style={{ fontFamily: "'Manrope', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff' }}>
           NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
@@ -88,7 +102,7 @@ export default function ResetPasswordPage() {
         </p>
       </div>
 
-      <div ref={cardRef}
+      <div ref={cardRef} className="reset-card"
         onMouseEnter={() => setCardHovered(true)}
         onMouseLeave={() => setCardHovered(false)}
         style={{ opacity: 0, width: '100%', maxWidth: '420px', backgroundColor: '#111111', border: `1px solid ${cardHovered ? 'rgba(139,124,255,0.2)' : 'rgba(255,255,255,0.07)'}`, borderRadius: '24px', padding: '2.5rem', boxShadow: cardHovered ? '0 0 60px rgba(139,124,255,0.06), 0 32px 80px rgba(0,0,0,0.5)' : '0 32px 80px rgba(0,0,0,0.5)', transition: 'border-color 350ms, box-shadow 350ms' }}>
@@ -102,10 +116,12 @@ export default function ResetPasswordPage() {
           </p>
         </div>
 
+        {!validSession && <p role="status" style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: 'rgba(255,255,255,0.5)', lineHeight: 1.6, marginBottom: '1rem' }}>Open the password reset link sent to your email. If it has expired, request a new link from sign in.</p>}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
           <div>
-            <label style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>New Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+            <label htmlFor="new-password" style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>New Password</label>
+            <input id="new-password" type="password" autoComplete="new-password" minLength={6} required value={password} onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               onFocus={() => setFocusedField('password')}
               onBlur={() => setFocusedField('')}
@@ -113,8 +129,8 @@ export default function ResetPasswordPage() {
               style={inputStyle(focusedField === 'password')} />
           </div>
           <div>
-            <label style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>Confirm Password</label>
-            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)}
+            <label htmlFor="confirm-password" style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.04em', display: 'block', marginBottom: '0.5rem' }}>Confirm Password</label>
+            <input id="confirm-password" type="password" autoComplete="new-password" minLength={6} required value={confirm} onChange={(e) => setConfirm(e.target.value)}
               placeholder="••••••••"
               onFocus={() => setFocusedField('confirm')}
               onBlur={() => setFocusedField('')}
@@ -124,19 +140,19 @@ export default function ResetPasswordPage() {
         </div>
 
         {error && (
-          <div style={{ backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+          <div role="alert" style={{ backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#ef4444' }}>{error}</p>
           </div>
         )}
         {success && (
-          <div style={{ backgroundColor: 'rgba(139,124,255,0.06)', border: '1px solid rgba(139,124,255,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
+          <div role="status" aria-live="polite" style={{ backgroundColor: 'rgba(139,124,255,0.06)', border: '1px solid rgba(139,124,255,0.2)', borderRadius: '10px', padding: '0.75rem 1rem', marginBottom: '1rem' }}>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', color: '#8B7CFF' }}>{success}</p>
           </div>
         )}
 
-        <button ref={btnRef} onClick={handleReset} disabled={loading}
+        <button ref={btnRef} onClick={handleReset} disabled={loading || !validSession}
           onMouseMove={onBtnMove} onMouseEnter={onBtnEnter} onMouseLeave={onBtnLeave}
-          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Manrope', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
+          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading || !validSession ? 'rgba(139,124,255,0.35)' : '#8B7CFF', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Manrope', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading || !validSession ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
           {loading ? 'Updating…' : 'Update Password →'}
         </button>
 
