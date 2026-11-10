@@ -43,6 +43,7 @@ const FONTS = `
   .dash-nav-link { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 8px; padding: 0.55rem 0.8rem; font: 600 0.8rem var(--f-body); cursor: pointer; transition: background 160ms, color 160ms, border-color 160ms; }
   .dash-nav-link:hover, .dash-nav-link[aria-current="page"] { color: var(--text); background: var(--accent-dim); border-color: var(--border); }
   .dash-mobile-toggle { display: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); border-radius: 8px; padding: 0.55rem 0.75rem; font: 600 0.8rem var(--f-body); }
+  .dash-signout { display: inline-flex; }
   .dash-mobile-panel { display: none; }
   .dash-project-search { width: min(100%, 320px); border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 9px; padding: 0.7rem 0.85rem; font: 500 0.82rem var(--f-body); }
   .dash-project-search::placeholder { color: var(--muted); }
@@ -54,6 +55,7 @@ const FONTS = `
     nav[style*="position: sticky"] { gap: 0.75rem !important; min-height: 64px; flex-wrap: nowrap; }
     .dash-nav-links { display: none; }
     .dash-mobile-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    .dash-signout { display: none; }
     .dash-mobile-panel { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem 1rem; border-bottom: 1px solid var(--border); background: rgba(11,13,20,0.97); }
     .dash-mobile-panel .dash-nav-link { text-align: left; width: 100%; padding: 0.75rem; }
     main[style*="max-width: 1160px"] { padding-top: 2.5rem !important; }
@@ -691,7 +693,7 @@ useEffect(() => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
-          <Btn variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login') }}>Sign out</Btn>
+          <span className="dash-signout"><Btn variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login') }}>Sign out</Btn></span>
           <Btn variant="accent" size="sm" onClick={() => router.push('/templates')}>+ New site</Btn>
           <button className="dash-mobile-toggle" aria-expanded={mobileMenuOpen} aria-controls="dash-mobile-menu" onClick={() => setMobileMenuOpen(open => !open)}>{mobileMenuOpen ? 'Close' : 'Menu'}</button>
         </div>
@@ -701,6 +703,7 @@ useEffect(() => {
         <button className="dash-nav-link" onClick={() => { router.push('/templates'); setMobileMenuOpen(false) }}>Templates</button>
         <button className="dash-nav-link" onClick={() => { router.push('/lead-finder'); setMobileMenuOpen(false) }}>Lead Finder</button>
         {isAdmin && <button className="dash-nav-link" onClick={() => { router.push('/admin'); setMobileMenuOpen(false) }}>Admin</button>}
+        <button className="dash-nav-link" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login'); setMobileMenuOpen(false) }}>Sign out</button>
       </div>}
 
       <main style={{ maxWidth: '1160px', margin: '0 auto', padding: '4rem 2.5rem 10rem' }}>
@@ -724,7 +727,7 @@ useEffect(() => {
         {/* ── Stats ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1px', backgroundColor: 'var(--border)', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden', marginBottom: '3.5rem' }}>
           {loading
-            ? [0,1,2,3].map(i => <div key={i} style={{ backgroundColor: 'var(--bg)' }}><StatSkeleton /></div>)
+            ? [0,1,2].map(i => <div key={i} style={{ backgroundColor: 'var(--bg)' }}><StatSkeleton /></div>)
             : stats.map((s, i) => <div key={s.label} style={{ backgroundColor: 'var(--bg)' }}><StatCard {...s} index={i} /></div>)
           }
         </div>
