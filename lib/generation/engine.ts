@@ -7,6 +7,7 @@ export type GenerationBrief = {
   goal?: string
   brandFeel?: string
   template?: string
+  industry?: Industry
   businessDescription?: string
   city?: string
   reviews?: Array<{ author: string; rating: number; text: string }>
@@ -178,7 +179,7 @@ function inferAction(goal = '', industry: Industry): string {
 }
 
 export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
-  const industry = classifyIndustry(brief.template, brief.offering)
+  const supportedIndustries: Industry[] = [\n    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',\n    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',\n    'community', 'local-business', 'other',\n  ]\n  const industry = brief.industry && supportedIndustries.includes(brief.industry)\n    ? brief.industry\n    : classifyIndustry(brief.template, brief.offering)
   const audience = brief.targetCustomer?.trim() || 'The audience most likely to need this offer'
   const visualDirection = brief.brandFeel?.trim()
     ? `Interpret the requested brand feel "${brief.brandFeel.trim()}" through a distinctive visual concept appropriate to ${industry}; do not apply a stock theme.`
