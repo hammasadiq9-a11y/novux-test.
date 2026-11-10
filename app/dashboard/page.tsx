@@ -40,6 +40,12 @@ const FONTS = `
 
   nav[style*="position: sticky"] { padding-inline: clamp(1rem, 4vw, 2.5rem) !important; }
   .dash-nav-links { display: flex; align-items: center; gap: 0.25rem; }
+  .dash-nav-links { display: none; }
+  .dash-sidebar { position: fixed; z-index: 30; top: 67px; bottom: 0; left: 0; width: 224px; padding: 1.5rem 1rem; border-right: 1px solid var(--border); background: rgba(11,13,20,0.96); display: flex; flex-direction: column; gap: .35rem; }
+  .dash-sidebar-label { padding: .35rem .75rem .75rem; color: var(--muted); font: 600 .66rem var(--f-mono); letter-spacing: .12em; }
+  .dash-sidebar-link { display: flex; align-items: center; width: 100%; padding: .75rem .8rem; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); text-align: left; font: 600 .83rem var(--f-body); cursor: pointer; transition: background 160ms,color 160ms,border-color 160ms; }
+  .dash-sidebar-link:hover,.dash-sidebar-link[aria-current=page] { color: var(--text); background: var(--accent-dim); border-color: var(--border); }
+  .dash-main { max-width: 1160px; margin: 0 auto 0 224px !important; width: calc(100% - 224px); }
   .dash-nav-link { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 8px; padding: 0.55rem 0.8rem; font: 600 0.8rem var(--f-body); cursor: pointer; transition: background 160ms, color 160ms, border-color 160ms; }
   .dash-nav-link:hover, .dash-nav-link[aria-current="page"] { color: var(--text); background: var(--accent-dim); border-color: var(--border); }
   .dash-mobile-toggle { display: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); border-radius: 8px; padding: 0.55rem 0.75rem; font: 600 0.8rem var(--f-body); }
@@ -54,6 +60,8 @@ const FONTS = `
   @media (max-width: 640px) {
     nav[style*="position: sticky"] { gap: 0.75rem !important; min-height: 64px; flex-wrap: nowrap; }
     .dash-nav-links { display: none; }
+    .dash-sidebar { display: none; }
+    .dash-main { width: 100%; margin: 0 auto !important; }
     .dash-mobile-toggle { display: inline-flex; align-items: center; justify-content: center; }
     .dash-signout { display: none; }
     .dash-mobile-panel { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem 1rem; border-bottom: 1px solid var(--border); background: rgba(11,13,20,0.97); }
@@ -706,7 +714,17 @@ useEffect(() => {
         <button className="dash-nav-link" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login'); setMobileMenuOpen(false) }}>Sign out</button>
       </div>}
 
-      <main style={{ maxWidth: '1160px', margin: '0 auto', padding: '4rem 2.5rem 10rem' }}>
+      <aside className="dash-sidebar" aria-label="Workspace navigation">
+        <div className="dash-sidebar-label">WORKSPACE</div>
+        <button className="dash-sidebar-link" aria-current="page" onClick={() => router.push('/dashboard')}>Overview</button>
+        <button className="dash-sidebar-link" onClick={() => router.push('/templates')}>Templates</button>
+        <button className="dash-sidebar-link" onClick={() => router.push('/lead-finder')}>Lead Finder</button>
+        {isAdmin && <button className="dash-sidebar-link" onClick={() => router.push('/admin')}>Admin</button>}
+        <div style={{ flex: 1 }} />
+        <button className="dash-sidebar-link" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login') }}>Sign out</button>
+      </aside>
+
+      <main className="dash-main" style={{ maxWidth: '1160px', margin: '0 auto', padding: '4rem 2.5rem 10rem' }}>
 
         {/* ── Greeting ── */}
         <div ref={heroRef} style={{ opacity: 0, marginBottom: '3.5rem' }}>
