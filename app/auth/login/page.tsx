@@ -79,7 +79,7 @@ export default function AuthPage() {
 
     const normalizedEmail = email.trim()
     if (!normalizedEmail) { setError('Please enter your email.'); return }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('Enter a valid email address.')
       return
     }
