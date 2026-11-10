@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [fix/security-hardening]
+    branches: [fix/security-hardening, feature/generation-engine-v2]
 
 permissions:
   contents: read
@@ -39,6 +39,8 @@ jobs:
         run: |
           npm audit --json > npm-audit.json || true
           node -e "const a=require('./npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(JSON.stringify({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:{name:x.name,title:x.title,url:x.url})}))"
+      - name: Test generation engine
+        run: npm test
       - name: Run ESLint
         run: npm run lint
       - name: Type-check
