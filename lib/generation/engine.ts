@@ -332,3 +332,11 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
   const score = Math.round((Object.values(checks).filter(Boolean).length / Object.keys(checks).length) * 100)
   return { score, checks, warnings }
 }
+
+export function hasCriticalGenerationSafetyFailures(audit: HtmlQualityAudit): boolean {
+  return !audit.checks.htmlLanguage ||
+    !audit.checks.internalAnchors ||
+    !audit.checks.namedLinks ||
+    !audit.checks.noInlineEventHandlers ||
+    !audit.checks.noDangerousUrls
+}
