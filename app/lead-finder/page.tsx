@@ -121,11 +121,12 @@ function ReviewsPanel({ reviews }: { reviews: Review[] }) {
   )
 }
 
-function LeadCard({ lead, onSave, onSendToBuilder, onStatusChange }: {
+function LeadCard({ lead, onSave, onSendToBuilder, onStatusChange, saving = false }: {
   lead:            Lead
   onSave:          () => void
   onSendToBuilder: () => void
   onStatusChange:  (status: string) => void
+  saving?: boolean
 }) {
   const [showReviews, setShowReviews] = useState(false)
   const reviewsRef = useRef<HTMLDivElement>(null)
@@ -148,7 +149,7 @@ function LeadCard({ lead, onSave, onSendToBuilder, onStatusChange }: {
       onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
     >
       {/* Main row */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px 90px 200px', alignItems: 'center', gap: '1rem', padding: '1rem 1.5rem' }}>
+      <div className="lead-card-row" style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px 90px 200px', alignItems: 'center', gap: '1rem', padding: '1rem 1.5rem' }}>
 
         {/* Business info */}
         <div>
@@ -207,6 +208,9 @@ function LeadCard({ lead, onSave, onSendToBuilder, onStatusChange }: {
 
         {/* Status */}
         <select
+          className="lead-status-select"
+          aria-label={`Lead status for ${lead.business_name}`}
+          disabled={!lead.saved}
           value={lead.lead_status}
           onChange={e => onStatusChange(e.target.value)}
           style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', fontWeight: 600, color: STATUS_COLORS[lead.lead_status] ?? 'var(--text)', backgroundColor: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: '6px', padding: '0.3rem 0.5rem', cursor: 'pointer', outline: 'none' }}
@@ -218,7 +222,7 @@ function LeadCard({ lead, onSave, onSendToBuilder, onStatusChange }: {
         </select>
 
         {/* Actions */}
-        <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+        <div className="lead-card-actions" style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
           <a
             href={lead.google_maps_url}
             target="_blank"
@@ -233,11 +237,12 @@ function LeadCard({ lead, onSave, onSendToBuilder, onStatusChange }: {
           {!lead.saved ? (
             <button
               onClick={onSave}
+              disabled={saving}
               style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', color: 'var(--muted)', backgroundColor: 'transparent', border: '1px solid var(--border)', borderRadius: '6px', padding: '0.3rem 0.625rem', cursor: 'pointer', transition: 'all 200ms' }}
               onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border2)'; e.currentTarget.style.color = 'var(--text)' }}
               onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--muted)' }}
             >
-              Save
+              {saving ? 'Saving…' : 'Save'}
             </button>
           ) : (
             <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', color: '#4ade80' }}>✓ Saved</span>
@@ -282,6 +287,8 @@ export default function LeadFinderPage() {
   const [error,        setError]        = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [savedIds,     setSavedIds]     = useState<Set<string>>(new Set())
+  const [savingIds,    setSavingIds]    = useState<Set<string>>(new Set())
+  const [leadFilter,   setLeadFilter]   = useState<'all' | 'no-website' | 'has-website' | 'saved'>('all')
   const [savedLeadRecords, setSavedLeadRecords] = useState<Record<string, { id: string; lead_status: string }>>({})
 
   useEffect(() => {
@@ -316,7 +323,7 @@ export default function LeadFinderPage() {
   }, [])
 
   const handleSearch = async () => {
-    if (!businessType.trim() || !city.trim()) return
+    if (loading || !businessType.trim() || !city.trim()) return
     setLoading(true)
     setError('')
     setSearched(false)
@@ -334,7 +341,7 @@ export default function LeadFinderPage() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ query: businessType, location: city }),
+        body: JSON.stringify({ query: businessType.trim(), location: city.trim() }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -354,29 +361,41 @@ export default function LeadFinderPage() {
   }
 
   const handleSave = async (lead: Lead) => {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session?.user) return
-    if (savedIds.has(lead.place_id)) return
-    const { data, error } = await supabase.from('leads').insert({
-      user_id:         session.user.id,
-      place_id:        lead.place_id,
-      business_name:   lead.business_name,
-      category:        lead.category,
-      address:         lead.address,
-      city:            lead.city,
-      phone:           lead.phone,
-      rating:          lead.rating,
-      review_count:    lead.review_count,
-      google_maps_url: lead.google_maps_url,
-      has_website:     lead.has_website,
-      lead_status:     'new',
-      reviews:         lead.reviews,
-    }).select('id').single()
-    if (!error && data) {
+    if (savedIds.has(lead.place_id) || savingIds.has(lead.place_id)) return
+    setSavingIds(prev => new Set(prev).add(lead.place_id))
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.user) {
+        setError('Please sign in again before saving leads.')
+        return
+      }
+      const { data, error: saveError } = await supabase.from('leads').insert({
+        user_id: session.user.id,
+        place_id: lead.place_id,
+        business_name: lead.business_name,
+        category: lead.category,
+        address: lead.address,
+        city: lead.city,
+        phone: lead.phone,
+        rating: lead.rating,
+        review_count: lead.review_count,
+        google_maps_url: lead.google_maps_url,
+        has_website: lead.has_website,
+        lead_status: 'new',
+        reviews: lead.reviews,
+      }).select('id').single()
+      if (saveError || !data) {
+        setError('Could not save this lead. Please try again.')
+        return
+      }
       const record = { id: data.id, lead_status: 'new' }
       setSavedIds(prev => new Set(prev).add(lead.place_id))
       setSavedLeadRecords(prev => ({ ...prev, [lead.place_id]: record }))
       setLeads(prev => prev.map(item => item.place_id === lead.place_id ? { ...item, ...record, saved: true } : item))
+    } catch {
+      setError('Could not save this lead. Check your connection and try again.')
+    } finally {
+      setSavingIds(prev => { const next = new Set(prev); next.delete(lead.place_id); return next })
     }
   }
 
@@ -430,16 +449,22 @@ export default function LeadFinderPage() {
     const url  = URL.createObjectURL(blob)
     const a    = Object.assign(document.createElement('a'), { href: url, download: `leads-${city}-${businessType}.csv`.toLowerCase().replace(/\s+/g, '-') })
     a.click()
-    URL.revokeObjectURL(url)
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const noWebsite  = leads.filter(l => !l.has_website)
-  const hasWebsite = leads.filter(l =>  l.has_website)
+  const filteredLeads = leads.filter(lead =>
+    leadFilter === 'all' ||
+    (leadFilter === 'no-website' && !lead.has_website) ||
+    (leadFilter === 'has-website' && lead.has_website) ||
+    (leadFilter === 'saved' && savedIds.has(lead.place_id))
+  )
+  const noWebsite  = filteredLeads.filter(l => !l.has_website)
+  const hasWebsite = filteredLeads.filter(l => l.has_website)
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
       <style>{FONTS}</style>
-      <style>{`.app-nav-links{display:flex;align-items:center;gap:.35rem}.app-nav-link{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:.55rem .8rem;font:600 .8rem var(--f-body);cursor:pointer}.app-nav-link:hover,.app-nav-link[aria-current=page]{color:var(--text);background:var(--accent-dim);border-color:var(--border)}.app-nav-toggle{display:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:.55rem .75rem;font:600 .8rem var(--f-body)}.app-mobile-menu{display:none}@media(max-width:760px){.app-nav-links{display:none}.app-nav-toggle{display:inline-flex}.app-mobile-menu{display:flex;flex-direction:column;gap:.3rem;padding:.75rem 1rem;border-bottom:1px solid var(--border);background:rgba(11,13,20,.97)}.app-mobile-menu .app-nav-link{text-align:left;width:100%;padding:.75rem}.app-nav{padding:.8rem 1rem!important}}`}</style>
+      <style>{`.app-nav-links{display:flex;align-items:center;gap:.35rem}.app-nav-link{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:.55rem .8rem;font:600 .8rem var(--f-body);cursor:pointer}.app-nav-link:hover,.app-nav-link[aria-current=page]{color:var(--text);background:var(--accent-dim);border-color:var(--border)}.app-nav-toggle{display:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:.55rem .75rem;font:600 .8rem var(--f-body)}.app-mobile-menu{display:none}@media(max-width:760px){.app-nav-links{display:none}.app-nav-toggle{display:inline-flex}.app-mobile-menu{display:flex;flex-direction:column;gap:.3rem;padding:.75rem 1rem;border-bottom:1px solid var(--border);background:rgba(11,13,20,.97)} .app-mobile-menu .app-nav-link{text-align:left;width:100%;padding:.75rem}.app-nav{padding:.8rem 1rem!important}.lead-hero-grid{grid-template-columns:1fr 1fr}.lead-filter-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.25rem}.lead-filter-tab{border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:7px;padding:.5rem .8rem;font:600 .75rem var(--f-body);cursor:pointer}.lead-filter-tab[aria-pressed=true]{border-color:var(--accent);background:var(--accent-dim);color:var(--accent)}.lead-table-head{display:grid;grid-template-columns:1fr 110px 110px 90px 200px;gap:1rem;padding:.75rem 1.5rem;background:var(--surface2);border-bottom:1px solid var(--border)}@media(max-width:860px){.lead-hero-grid{grid-template-columns:1fr!important}.lead-table-head{display:none!important}.lead-card-row{grid-template-columns:1fr!important;gap:.75rem!important;padding:1rem!important}.lead-card-actions{justify-content:flex-start!important;flex-wrap:wrap}.lead-status-select{width:100%;max-width:180px}}`}</style>
 
       {/* ── Nav ── */}
       <nav ref={navRef} className="app-nav" style={{ opacity: 0, position: 'sticky', top: 0, zIndex: 50, borderBottom: '1px solid var(--border)', padding: '0.85rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.94)' }}>
@@ -468,7 +493,7 @@ export default function LeadFinderPage() {
         <div ref={heroRef} style={{ opacity: 0, marginBottom: '3.5rem' }}>
           <Label style={{ display: 'block', marginBottom: '1.25rem' }}>LEAD FINDER</Label>
           <Rule style={{ marginBottom: '2rem' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', alignItems: 'end' }}>
+          <div className="lead-hero-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', alignItems: 'end' }}>
             <h1 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.5rem,5vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95 }}>
               Find businesses<br />
               <span style={{ color: 'var(--accent)' }}>with no website.</span>
@@ -482,6 +507,7 @@ export default function LeadFinderPage() {
         {/* ── Search ── */}
         <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '3rem', flexWrap: 'wrap' }}>
           <input
+            aria-label="Business type to search for"
             value={businessType}
             onChange={e => setBusinessType(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSearch()}
@@ -491,6 +517,7 @@ export default function LeadFinderPage() {
             onBlur={e  => (e.target.style.borderColor = 'var(--border)')}
           />
           <input
+            aria-label="City or location to search"
             value={city}
             onChange={e => setCity(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSearch()}
@@ -501,10 +528,10 @@ export default function LeadFinderPage() {
           />
           <button
             onClick={handleSearch}
-            disabled={loading || !businessType || !city}
-            style={{ fontFamily: 'var(--f-body)', fontWeight: 700, fontSize: '0.9rem', backgroundColor: loading || !businessType || !city ? 'rgba(139,124,255,0.25)' : 'var(--accent)', color: '#000', border: 'none', borderRadius: '10px', padding: '0.875rem 2rem', cursor: loading ? 'wait' : 'pointer', whiteSpace: 'nowrap', transition: 'background 200ms, opacity 200ms' }}
+            disabled={loading || !businessType.trim() || !city.trim()}
+            style={{ fontFamily: 'var(--f-body)', fontWeight: 700, fontSize: '0.9rem', backgroundColor: loading || !businessType.trim() || !city.trim() ? 'rgba(139,124,255,0.25)' : 'var(--accent)', color: '#000', border: 'none', borderRadius: '10px', padding: '0.875rem 2rem', cursor: loading ? 'wait' : 'pointer', whiteSpace: 'nowrap', transition: 'background 200ms, opacity 200ms' }}
           >
-            {loading ? 'Searching…' : 'Search ✦'}
+            {loading ? 'Searching…' : 'Search'}
           </button>
         </div>
 
@@ -517,6 +544,12 @@ export default function LeadFinderPage() {
         {/* ── Results ── */}
         {searched && (
           <div ref={resultRef} style={{ opacity: 0 }}>
+
+            <div className="lead-filter-tabs" aria-label="Filter lead results">
+              {([['all', 'All results'], ['no-website', 'No website'], ['has-website', 'Has website'], ['saved', 'Saved']] as const).map(([value, label]) => (
+                <button key={value} className="lead-filter-tab" aria-pressed={leadFilter === value} onClick={() => setLeadFilter(value)}>{label}</button>
+              ))}
+            </div>
 
             {/* Summary bar */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -550,16 +583,16 @@ export default function LeadFinderPage() {
               )}
             </div>
 
-            {leads.length === 0 ? (
+            {filteredLeads.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '5rem 2rem', border: '1px dashed var(--border)', borderRadius: '14px' }}>
                 <p style={{ fontFamily: 'var(--f-label)', fontSize: '3rem', color: 'var(--border2)', marginBottom: '1rem' }}>∅</p>
-                <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.875rem', color: 'var(--muted)' }}>No results. Try a different type or city.</p>
+                <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.875rem', color: 'var(--muted)' }}>{leads.length === 0 ? 'No businesses were found. Try a different type or city.' : 'No leads match this filter.'}</p>
               </div>
             ) : (
               <div style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '14px', overflow: 'hidden' }}>
 
                 {/* Table header */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px 90px 200px', gap: '1rem', padding: '0.75rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
+                <div className="lead-table-head">
                   {['Business', 'Rating', 'Reviews', 'Status', 'Actions'].map(h => (
                     <Label key={h}>{h.toUpperCase()}</Label>
                   ))}
@@ -570,6 +603,7 @@ export default function LeadFinderPage() {
                   <LeadCard
                     key={lead.place_id}
                     lead={{ ...lead, saved: savedIds.has(lead.place_id) }}
+                    saving={savingIds.has(lead.place_id)}
                     onSave={() => handleSave(lead)}
                     onSendToBuilder={() => handleSendToBuilder(lead)}
                     onStatusChange={status => handleStatusChange(lead, status)}
@@ -586,6 +620,7 @@ export default function LeadFinderPage() {
                       <div key={lead.place_id} style={{ opacity: 0.38 }}>
                         <LeadCard
                           lead={{ ...lead, saved: savedIds.has(lead.place_id) }}
+                          saving={savingIds.has(lead.place_id)}
                           onSave={() => handleSave(lead)}
                           onSendToBuilder={() => handleSendToBuilder(lead)}
                           onStatusChange={status => handleStatusChange(lead, status)}
