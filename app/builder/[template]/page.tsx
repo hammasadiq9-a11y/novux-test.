@@ -438,7 +438,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
   const [isRevising,  setIsRevising]  = useState(false)
   const [revHistory,  setRevHistory]  = useState<{ role: string; content: string }[]>([])
   const [copyOk,      setCopyOk]      = useState(false)
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>(saveError ? 'unsaved' : 'saved')
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>(saveError || !projectId ? 'unsaved' : 'saved')
   const [qualitySummary, setQualitySummary] = useState('')
   const [previewRevision, setPreviewRevision] = useState(0)
 
@@ -502,12 +502,11 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     } catch (error) {
       setRevInput(msg)
       setChatLog(p => [...p, { from: 'ai', text: error instanceof Error ? error.message : 'Request failed. Check your connection. Your instruction has been restored so you can retry.' }])
-    } finally { setIsRevising(false) }
-  }
-
-  const downloadHTML = () => {
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([currentCode], { type: 'text/html' })), download: `${businessName.toLowerCase().replace(/\s+/g, '-')}.html` })
+    } finally { setIsRevising(  const downloadHTML = () => {
+    const objectUrl = URL.createObjectURL(new Blob([currentCode], { type: 'text/html' }))
+    const a = Object.assign(document.createElement('a'), { href: objectUrl, download: `${businessName.toLowerCase().replace(/\s+/g, '-')}.html` })
     a.click()
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
   }
 
   const sharePreview = async () => {
