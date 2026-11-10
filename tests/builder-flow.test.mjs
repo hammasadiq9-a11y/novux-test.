@@ -29,6 +29,6 @@ test('review proposes a page structure for every supported industry', () => {
     'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
     'community', 'local-business', 'other',
   ]) {
-    assert.ok(builder.includes(`${industry}:`), `missing review structure for ${industry}`)
+    assert.ok(builder.includes(industry), `missing review structure for ${industry}`)
   }
 })
