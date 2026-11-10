@@ -29,6 +29,6 @@ test('review proposes a page structure for every supported industry', () => {
     'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
     'community', 'local-business', 'other',
   ]) {
-    assert.match(builder, new RegExp(`\\b${industry.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}:`))
+    assert.ok(builder.includes(`${industry}:`), `missing review structure for ${industry}`)
   }
 })
