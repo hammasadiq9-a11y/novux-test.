@@ -421,9 +421,9 @@ function DeployModal({ businessName, html, projectId, onClose }: {
 }
 
 // ─── Builder view ─────────────────────────────────────────────────────────────
-function BuilderView({ generatedCode, businessName, template, onReset, projectId, previewToken, saveError }: {
+function BuilderView({ generatedCode, businessName, template, onReset, onRetrySave, projectId, previewToken, saveError }: {
   generatedCode: string; businessName: string; template: string
-  onReset: () => void; projectId: string | null; previewToken: string | null; saveError: string
+  onReset: () => void; onRetrySave: () => void; projectId: string | null; previewToken: string | null; saveError: string
 }) {
   const wrapRef    = useRef<HTMLDivElement>(null)
   const iframeRef  = useRef<HTMLIFrameElement>(null)
@@ -534,8 +534,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
       <style>{FONTS}</style>
       <div ref={wrapRef} className="builder-editor" style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
         {saveError && (
-          <div role="alert" style={{ padding: '0.75rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.08)', borderBottom: '1px solid rgba(255,77,77,0.25)', color: '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5 }}>
-            Project not saved: {saveError}. Your generated website is still open; copy or download the HTML so you keep a copy while we fix saving.
+          <div role="alert" style={{ padding: '0.75rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.08)', borderBottom: '1px solid rgba(255,77,77,0.25)', color: '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <span>Project not saved: {saveError}. Your generated website is still open.</span>
+            <button onClick={onRetrySave} style={{ border: '1px solid var(--border2)', borderRadius: '7px', padding: '0.45rem 0.75rem', background: 'var(--surface2)', color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--f-body)', fontWeight: 600 }}>Retry save</button>
           </div>
         )}
         {/* Topbar */}
@@ -686,6 +687,8 @@ export default function BuilderPage() {
   const [projectId,      setProjectId]      = useState<string | null>(null)
   const [previewToken,   setPreviewToken]   = useState<string | null>(null)
   const [saveError,      setSaveError]      = useState('')
+  const generationLock = useRef(false)
+  const [isSavingProject, setIsSavingProject] = useState(false)
 
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => { gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }) }, [])
@@ -713,24 +716,31 @@ export default function BuilderPage() {
   
 
   const handleGenerate = async () => {
+    if (generationLock.current) return
+    generationLock.current = true
     setIsError(false); setErrorMessage(''); setStep(8); setReadyCount(0)
     try {
       const result = await generateOne()
       setVariations([result.html])
-      setCurrentState(result.state)
+      setCurrentState(result.state ?? null)
       setStep(9)
     } catch (err: unknown) {
       console.error(err); setIsError(true); setStep(7)
       if (err instanceof Error) setErrorMessage(err.message)
+      else setErrorMessage('Generation failed unexpectedly. Please try again.')
+    } finally {
+      generationLock.current = false
     }
   }
 
-  const handlePick = async (html: string) => {
-    setGeneratedCode(html); setStep(10); setSaveError('')
+  const saveSelectedProject = async (html: string) => {
+    if (isSavingProject) return
+    setIsSavingProject(true)
+    setSaveError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session?.user) {
-        setSaveError('Your session is missing. Sign in again to save this project.')
+      if (!session?.user || !session.access_token) {
+        setSaveError('Your session is missing. Sign in again, then retry saving.')
         return
       }
       const res = await fetch('/api/projects/save', {
@@ -746,17 +756,26 @@ export default function BuilderPage() {
       }
       setProjectId(saved.project.id)
       if (saved.project.preview_token) setPreviewToken(saved.project.preview_token)
+      setSaveError('')
     } catch (err) {
       console.error('Project save failed:', err)
-      setSaveError('Project was generated, but saving failed. Check your connection and try again.')
+      setSaveError('Project was generated, but saving failed. Check your connection and retry.')
+    } finally {
+      setIsSavingProject(false)
     }
+  }
+
+  const handlePick = async (html: string) => {
+    setGeneratedCode(html)
+    setStep(10)
+    await saveSelectedProject(html)
   }
 
   const handleReset = () => {
     setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setColorPalette(''); setTypography(''); setReferenceUrl(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
-  if (step === 10 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
+  if (step === 10 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} onRetrySave={() => saveSelectedProject(generatedCode)} projectId={projectId} previewToken={previewToken} saveError={isSavingProject ? 'Saving your project…' : saveError} /></>
   if (step === 9 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 8)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
