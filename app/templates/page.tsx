@@ -225,6 +225,7 @@ function TemplatesPage() {
 
   const [activeCategory, setActiveCategory] = useState('All')
   const [search,         setSearch]         = useState('')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const prefill = {
     business_name: searchParams.get('business_name') ?? '',
@@ -252,24 +253,28 @@ function TemplatesPage() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
       <style>{FONTS}</style>
+      <style>{`.app-nav-links{display:flex;align-items:center;gap:.35rem}.app-nav-link{border:1px solid transparent;background:transparent;color:var(--muted);border-radius:8px;padding:.55rem .8rem;font:600 .8rem var(--f-body);cursor:pointer}.app-nav-link:hover,.app-nav-link[aria-current=page]{color:var(--text);background:var(--accent-dim);border-color:var(--border)}.app-nav-toggle{display:none;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:8px;padding:.55rem .75rem;font:600 .8rem var(--f-body)}.app-mobile-menu{display:none}@media(max-width:760px){.app-nav-links{display:none}.app-nav-toggle{display:inline-flex}.app-mobile-menu{display:flex;flex-direction:column;gap:.3rem;padding:.75rem 1rem;border-bottom:1px solid var(--border);background:rgba(11,13,20,.97)}.app-mobile-menu .app-nav-link{text-align:left;width:100%;padding:.75rem}.app-nav{padding:.8rem 1rem!important}}`}</style>
 
       {/* ── Nav ── */}
-      <nav ref={navRef} style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.9)' }}>
-        <span
-          onClick={() => router.push('/')}
-          style={{ fontFamily: 'var(--f-label)', fontSize: '1.3rem', letterSpacing: '0.06em', cursor: 'pointer' }}
-        >
-          NOV<span style={{ color: 'var(--accent)' }}>UX</span>
-        </span>
-        <button
-          onClick={() => router.push('/dashboard')}
-          style={{ fontFamily: 'var(--f-body)', fontSize: '0.825rem', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', transition: 'color 200ms' }}
-          onMouseEnter={e => (e.currentTarget.style.color = 'var(--text)')}
-          onMouseLeave={e => (e.currentTarget.style.color = 'var(--muted)')}
-        >
-          ← Dashboard
-        </button>
+      <nav ref={navRef} className="app-nav" style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '0.85rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.94)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
+          <span onClick={() => router.push('/')} style={{ fontFamily: 'var(--f-display)', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.07em', cursor: 'pointer' }}>NOV<span style={{ color: 'var(--accent)' }}>UX</span></span>
+          <div className="app-nav-links" aria-label="Main navigation">
+            <button className="app-nav-link" onClick={() => router.push('/dashboard')}>Overview</button>
+            <button className="app-nav-link" aria-current="page">Templates</button>
+            <button className="app-nav-link" onClick={() => router.push('/lead-finder')}>Lead Finder</button>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.55rem' }}>
+          <button onClick={() => router.push('/dashboard')} className="app-nav-link">Dashboard</button>
+          <button className="app-nav-toggle" aria-expanded={mobileMenuOpen} aria-controls="templates-mobile-menu" onClick={() => setMobileMenuOpen(v => !v)}>{mobileMenuOpen ? 'Close' : 'Menu'}</button>
+        </div>
       </nav>
+      {mobileMenuOpen && <div id="templates-mobile-menu" className="app-mobile-menu">
+        <button className="app-nav-link" onClick={() => { router.push('/dashboard'); setMobileMenuOpen(false) }}>Overview</button>
+        <button className="app-nav-link" aria-current="page" onClick={() => setMobileMenuOpen(false)}>Templates</button>
+        <button className="app-nav-link" onClick={() => { router.push('/lead-finder'); setMobileMenuOpen(false) }}>Lead Finder</button>
+      </div>}
 
       <main style={{ maxWidth: '1160px', margin: '0 auto', padding: '5rem 2rem 10rem' }}>
 
