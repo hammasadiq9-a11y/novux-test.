@@ -99,7 +99,7 @@ function TemplateCard({ template, prefill, cardIndex }: {
 
   const onEnter = () => {
     if (!ref.current) return
-    gsap.to(ref.current, { borderColor: 'rgba(232,255,71,0.25)', y: -4, duration: 0.3, ease: 'power2.out' })
+    gsap.to(ref.current, { borderColor: 'rgba(139,124,255,0.25)', y: -4, duration: 0.3, ease: 'power2.out' })
     const arrow = ref.current.querySelector('.arrow') as HTMLElement
     if (arrow) gsap.to(arrow, { x: 4, duration: 0.25, ease: 'power2.out' })
   }
