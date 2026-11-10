@@ -701,7 +701,6 @@ useEffect(() => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
-          <span className="dash-signout"><Btn variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login') }}>Sign out</Btn></span>
           <Btn variant="accent" size="sm" onClick={() => router.push('/templates')}>+ New site</Btn>
           <button className="dash-mobile-toggle" aria-expanded={mobileMenuOpen} aria-controls="dash-mobile-menu" onClick={() => setMobileMenuOpen(open => !open)}>{mobileMenuOpen ? 'Close' : 'Menu'}</button>
         </div>
