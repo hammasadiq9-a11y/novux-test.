@@ -186,10 +186,6 @@ export default function AdminPage() {
   const [siteSearch, setSiteSearch] = useState('')
   const [currentTime, setCurrentTime] = useState<number | null>(null)
 
-  useEffect(() => {
-    setCurrentTime(Date.now())
-  }, [])
-
   // Auth guard
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -213,6 +209,7 @@ export default function AdminPage() {
       const payload = await res.json()
       setUsers(payload.users ?? [])
       setProjects(payload.projects ?? [])
+      setCurrentTime(Date.now())
 
       setLoading(false)
     }
