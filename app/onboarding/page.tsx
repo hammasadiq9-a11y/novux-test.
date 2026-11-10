@@ -89,12 +89,28 @@ export default function OnboardingPage() {
     animateNext(() => setCurrentStep(prev => prev + 1))
   }
 
+  const [finishError, setFinishError] = useState('')
+
   const handleFinish = async () => {
+    if (saving) return
     setSaving(true)
-    const { data: { session } } = await supabase.auth.getSession()
-    // Do not modify subscription data during onboarding.
-    // Existing plan assignments must remain unchanged.
-    router.push('/dashboard')
+    setFinishError('')
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError || !session?.user) {
+        router.replace('/auth/login')
+        return
+      }
+      const { error: profileError } = await supabase.auth.updateUser({
+        data: { novux_onboarding: answers },
+      })
+      if (profileError) throw profileError
+      // Onboarding metadata is stored separately; subscription and plan data stay unchanged.
+      router.replace('/dashboard')
+    } catch {
+      setFinishError('We could not finish setting up your account. Check your connection and try again.')
+      setSaving(false)
+    }
   }
 
   if (loading) {
@@ -110,7 +126,9 @@ export default function OnboardingPage() {
   const progress = ((currentStep) / (steps.length - 1)) * 100
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+    <div className="onboarding-shell" style={{ minHeight: '100vh', backgroundColor: '#0B0D14', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden' }}>
+
+      <style>{`.onboarding-card{padding:2.5rem!important}@media(max-width:560px){.onboarding-shell{padding:1.25rem!important}.onboarding-card{padding:1.5rem!important;border-radius:18px!important}.onboarding-logo{margin-bottom:1.5rem!important}}@media(prefers-reduced-motion:reduce){.onboarding-shell *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}}`}</style>
 
       {/* Background grid */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)', backgroundSize: '80px 80px', pointerEvents: 'none' }} />
@@ -119,7 +137,7 @@ export default function OnboardingPage() {
       <div style={{ position: 'absolute', width: '600px', height: '600px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.04) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
 
       {/* Logo */}
-      <div ref={logoRef} style={{ opacity: 0, marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
+      <div ref={logoRef} className="onboarding-logo" style={{ opacity: 0, marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
         <h1 style={{ fontFamily: "'Manrope', sans-serif", fontSize: '1.75rem', fontWeight: 900, letterSpacing: '-0.03em', textAlign: 'center' }}>
           NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
@@ -135,7 +153,7 @@ export default function OnboardingPage() {
       )}
 
       {/* Card */}
-      <div ref={cardRef} style={{ opacity: 0, width: '100%', maxWidth: '480px', backgroundColor: '#111', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '24px', padding: '2.5rem' }}>
+      <div ref={cardRef} className="onboarding-card" style={{ opacity: 0, width: '100%', maxWidth: '480px', backgroundColor: '#111', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '24px' }}>
 
         {/* Welcome step */}
         {step.type === 'welcome' && (
@@ -204,6 +222,7 @@ export default function OnboardingPage() {
                 <p key={item} style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.825rem', color: 'rgba(255,255,255,0.5)', marginBottom: '0.5rem' }}>{item}</p>
               ))}
             </div>
+            {finishError && <p role="alert" style={{ color: '#ff8585', fontFamily: "'Inter', sans-serif", fontSize: '0.8rem', lineHeight: 1.5, marginBottom: '1rem' }}>{finishError}</p>}
             <button onClick={handleFinish} disabled={saving}
               style={{ width: '100%', padding: '1rem', backgroundColor: saving ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000', fontFamily: "'Manrope', sans-serif", fontWeight: 900, fontSize: '1rem', border: 'none', borderRadius: '12px', cursor: saving ? 'not-allowed' : 'pointer', letterSpacing: '-0.01em' }}>
               {saving ? 'Setting up…' : 'Open my dashboard →'}
