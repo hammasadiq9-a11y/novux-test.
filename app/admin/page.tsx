@@ -6,28 +6,28 @@ import gsap from 'gsap'
 import { supabase } from '@/lib/supabase'
 
 const FONTS = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
-  @import url('https://api.fontshare.com/v2/css?f[]=clash-display@600,700&f[]=satoshi@400,500,600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+  
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:         #050505;
-    --surface:    #0f0f0f;
-    --surface2:   #161616;
+    --bg: #0B0D14;
+    --surface: #121522;
+    --surface2: #191D2E;
     --border:     rgba(255,255,255,0.07);
     --border2:    rgba(255,255,255,0.12);
-    --text:       #EFEFEF;
-    --muted:      rgba(239,239,239,0.35);
+    --text: #F4F5FC;
+    --muted: rgba(226,229,245,0.58);
     --accent:     #8B7CFF;
-    --accent-dim: rgba(232,255,71,0.07);
-    --accent-mid: rgba(232,255,71,0.16);
-    --danger:     #FF4D4D;
-    --warn:       #FF9500;
-    --success:    #4ade80;
-    --f-display:  'Clash Display', sans-serif;
-    --f-label:    'Bebas Neue', sans-serif;
-    --f-body:     'Satoshi', sans-serif;
+    --accent-dim: rgba(139,124,255,0.10);
+    --accent-mid: rgba(139,124,255,0.19);
+    --danger: #FF647C;
+    --warn: #FFB86B;
+    --success: #62D6A5;
+    --f-display: 'Manrope', sans-serif;
+    --f-label: 'DM Mono', monospace;
+    --f-body: 'DM Sans', sans-serif;
   }
 
   html, body { background: var(--bg); color: var(--text); }
