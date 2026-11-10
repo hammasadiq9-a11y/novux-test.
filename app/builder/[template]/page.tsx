@@ -153,7 +153,7 @@ function SelectCard({ label, sub, active, onClick }: { label: string; sub?: stri
   const onEnter = () => { if (ref.current && !active) gsap.to(ref.current, { borderColor: 'rgba(255,255,255,0.18)', duration: 0.2 }) }
   const onLeave = () => { if (ref.current && !active) gsap.to(ref.current, { borderColor: 'rgba(255,255,255,0.07)', duration: 0.3 }) }
   return (
-    <button ref={ref} onClick={onClick} onMouseEnter={onEnter} onMouseLeave={onLeave}
+    <button ref={ref} type="button" onClick={onClick} onMouseEnter={onEnter} onMouseLeave={onLeave} aria-pressed={active}
       style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.25rem', borderRadius: '10px', border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`, backgroundColor: active ? 'var(--accent-dim)' : 'var(--surface)', cursor: 'pointer', textAlign: 'left', width: '100%', transition: 'background-color 200ms' }}>
       <div>
         <p style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.9rem', color: active ? 'var(--accent)' : 'var(--text)' }}>{label}</p>
@@ -277,7 +277,7 @@ function VariationPicker({ variations, onPick, onRegenerate }: { variations: str
             style={{ fontFamily: 'var(--f-body)', fontSize: '0.825rem', color: 'var(--muted)', background: 'none', border: 'none', cursor: 'pointer', transition: 'color 200ms', textDecoration: 'underline', textUnderlineOffset: '3px' }}
             onMouseEnter={e => (e.currentTarget.style.color = 'var(--text)')}
             onMouseLeave={e => (e.currentTarget.style.color = 'var(--muted)')}>
-            ↺ Not what you expected? Regenerate both
+            ↺ Not what you expected? Regenerate the website
           </button>
         </div>
       </div>
@@ -816,7 +816,7 @@ export default function BuilderPage() {
               <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>This appears throughout your website — headers, footers, metadata.</p>
             </div>
             <Input autoFocus value={businessName} onChange={setBusinessName} onKeyDown={e => e.key === 'Enter' && businessName && setStep(2)} placeholder="e.g. Nova Studio, John's Bakery, Pulse Agency…" />
-            <Btn variant="accent" size="lg" fullWidth disabled={!businessName} onClick={() => setStep(2)}>Continue →</Btn>
+            <Btn variant="accent" size="lg" fullWidth disabled={!businessName.trim()} onClick={() => setStep(2)}>Continue →</Btn>
           </StepPanel>
         )}
 
@@ -831,7 +831,7 @@ export default function BuilderPage() {
             <Textarea value={offering} onChange={setOffering} placeholder="e.g. Premium haircuts and beard grooming for men. Walk-ins welcome, card payments accepted…" rows={4} />
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(1)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!offering} onClick={() => setStep(3)}>Continue →</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!offering.trim()} onClick={() => setStep(3)}>Continue →</Btn>
             </div>
           </StepPanel>
         )}
@@ -879,7 +879,7 @@ export default function BuilderPage() {
             <Input autoFocus value={targetCustomer} onChange={setTargetCustomer} onKeyDown={e => e.key === 'Enter' && targetCustomer && setStep(5)} placeholder="e.g. Young professionals aged 25–40 looking for premium grooming…" />
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(3)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!targetCustomer} onClick={() => setStep(5)}>Continue →</Btn>
+              <Btn variant="accent" size="lg" fullWidth disabled={!targetCustomer.trim()} onClick={() => setStep(5)}>Continue →</Btn>
             </div>
           </StepPanel>
         )}
