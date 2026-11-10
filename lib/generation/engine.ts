@@ -273,6 +273,18 @@ function hasAccessibleFormLabels(html: string): boolean {
   })
 }
 
+function hasUniqueSectionIdentifiers(html: string): boolean {
+  const sections = [...html.matchAll(/<section\b([^>]*)>/gi)].map((match) => match[1])
+  if (sections.length === 0) return false
+
+  const ids = sections.map((attributes) => attributes.match(/\bid=["']([^"']+)["']/i)?.[1])
+  const dataSections = sections.map((attributes) => attributes.match(/\bdata-section=["']([^"']+)["']/i)?.[1])
+  return ids.every(Boolean) &&
+    dataSections.every(Boolean) &&
+    new Set(ids).size === ids.length &&
+    new Set(dataSections).size === dataSections.length
+}
+
 export function auditGeneratedHtml(html: string): HtmlQualityAudit {
   const checks = {
     document: /<!doctype\s+html/i.test(html) && /<html[\s>]/i.test(html) && /<body[\s>]/i.test(html),
@@ -284,7 +296,7 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
     heading: /<h1[\s>]/i.test(html),
     responsiveCss: /@media\s*\(/i.test(html),
     reducedMotion: /prefers-reduced-motion/i.test(html),
-    sectionIds: /<section[^>]+id=["'][^"']+["']/i.test(html),
+    sectionStructure: hasUniqueSectionIdentifiers(html),
     navigation: /<nav[\s>]/i.test(html),
     imageAlt: !/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(html),
     labelledInputs: hasAccessibleFormLabels(html),
@@ -300,7 +312,7 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
       heading: 'A primary page heading is missing.',
       responsiveCss: 'No responsive CSS media query was detected.',
       reducedMotion: 'No reduced-motion preference was detected.',
-      sectionIds: 'Sections should have stable IDs for navigation and editing.',
+      sectionStructure: 'Every section needs a unique id and data-section attribute.',
       navigation: 'A navigation landmark was not detected.',
       imageAlt: 'At least one image is missing an alt attribute.',
       labelledInputs: 'A form control may be missing an associated accessible label.',
