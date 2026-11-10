@@ -108,7 +108,7 @@ function StatTile({ label, value, sub, accent = false }: { label: string; value:
 function UserRow({ user, onBanToggle, busy = false }: { user: User; onBanToggle: (id: string) => void; busy?: boolean }) {
   const planColor = { free: 'var(--muted)', pro: 'var(--accent)', agency: '#60a5fa', banned: 'var(--danger)' }[user.plan] ?? 'var(--muted)'
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 60px 80px 120px', alignItems: 'center', gap: '1rem', padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)', transition: 'background 150ms' }}
+    <div className="admin-user-row" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 60px 80px 120px', alignItems: 'center', gap: '1rem', padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)', transition: 'background 150ms' }}
       onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.015)')}
       onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
     >
@@ -135,7 +135,7 @@ function UserRow({ user, onBanToggle, busy = false }: { user: User; onBanToggle:
 // ─── Site row ─────────────────────────────────────────────────────────────────
 function SiteRow({ project, onDelete, busy = false }: { project: Project; onDelete: (id: string) => void; busy?: boolean }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', alignItems: 'center', gap: '1rem', padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)', transition: 'background 150ms' }}
+    <div className="admin-site-row" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 100px', alignItems: 'center', gap: '1rem', padding: '0.875rem 1.5rem', borderBottom: '1px solid var(--border)', transition: 'background 150ms' }}
       onMouseEnter={e => (e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.015)')}
       onMouseLeave={e => (e.currentTarget.style.backgroundColor = 'transparent')}
     >
@@ -188,6 +188,7 @@ export default function AdminPage() {
   const [actionBusy, setActionBusy] = useState('')
   const [actionError, setActionError] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   // Auth guard
   useEffect(() => {
@@ -233,7 +234,7 @@ export default function AdminPage() {
     }
     load()
     return () => { active = false }
-  }, [authed, router])
+  }, [authed, router, loadAttempt])
 
   useEffect(() => {
     gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' })
@@ -352,7 +353,7 @@ export default function AdminPage() {
         </div>
 
         {actionError && <div role="alert" style={{ backgroundColor: 'rgba(255,100,124,.08)', border: '1px solid rgba(255,100,124,.25)', borderRadius: '10px', padding: '.85rem 1rem', marginBottom: '1.25rem', color: 'var(--danger)', fontFamily: 'var(--f-body)', fontSize: '.85rem' }}>{actionError}</div>}
-        {loading ? <Spinner /> : loadError ? <div role="alert" style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '2rem', color: 'var(--muted)', fontFamily: 'var(--f-body)' }}>{loadError} <button onClick={() => { setAuthed(true); setLoading(true) }} style={{ marginLeft: '.5rem', color: 'var(--accent)', background: 'none', border: 0, cursor: 'pointer' }}>Retry</button></div> : (
+        {loading ? <Spinner /> : loadError ? <div role="alert" style={{ border: '1px solid var(--border)', borderRadius: '12px', padding: '2rem', color: 'var(--muted)', fontFamily: 'var(--f-body)' }}>{loadError} <button onClick={() => { setLoading(true); setLoadAttempt(value => value + 1) }} style={{ marginLeft: '.5rem', color: 'var(--accent)', background: 'none', border: 0, cursor: 'pointer' }}>Retry</button></div> : (
           <div ref={bodyRef} style={{ opacity: 0 }}>
 
             {/* ── Overview ── */}
