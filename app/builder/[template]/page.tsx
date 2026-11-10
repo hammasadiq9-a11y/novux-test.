@@ -33,6 +33,7 @@ const FONTS = `
   .builder-editor { position: relative; min-width: 0; }
   .builder-topbar { min-height: 52px; flex-wrap: wrap; }
   .builder-preview { min-width: 0; }
+  .builder-main { position: relative; min-height: 0; }
   .builder-chat { width: 340px; flex-shrink: 0; }
   @media (max-width: 760px) {
     .builder-topbar { height: auto !important; min-height: 52px; padding: 0.55rem 0.75rem !important; gap: 0.45rem !important; }
@@ -423,7 +424,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
   const [isRevising,  setIsRevising]  = useState(false)
   const [revHistory,  setRevHistory]  = useState<{ role: string; content: string }[]>([])
   const [copyOk,      setCopyOk]      = useState(false)
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>('saved')
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved'>(saveError ? 'unsaved' : 'saved')
   const [qualitySummary, setQualitySummary] = useState('')
   const [previewRevision, setPreviewRevision] = useState(0)
 
@@ -536,7 +537,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
           <div className="builder-actions" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Btn variant="ghost" size="sm" onClick={onReset}>↺ Rebuild</Btn>
             <Btn variant="ghost" size="sm" onClick={downloadHTML}>↓ HTML</Btn>
-            <button onClick={sharePreview}
+            <button onClick={sharePreview} disabled={!previewToken} title={previewToken ? 'Copy share link' : 'Save the project first to enable sharing'}
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: `1px solid ${copyOk ? 'rgba(100,220,130,0.3)' : 'var(--border)'}`, backgroundColor: copyOk ? 'rgba(100,220,130,0.08)' : 'transparent', color: copyOk ? '#6ddc82' : 'var(--muted)', cursor: 'pointer', transition: 'all 200ms' }}>
               {copyOk ? '✓ Copied' : '⎋ Share'}
             </button>
@@ -549,7 +550,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
         </div>
 
         {/* Main */}
-        <div style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
+        <div className="builder-main" style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
           <div className="builder-preview" style={{ flex: 1, overflow: 'hidden', backgroundColor: '#030303', display: 'flex', flexDirection: 'column' }}>
             <div style={{ flexShrink: 0, backgroundColor: 'var(--surface)', borderBottom: '1px solid var(--border)', padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <div style={{ display: 'flex', gap: '5px' }}>
@@ -573,7 +574,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
             <div className="builder-chat" style={{ width: '340px', flexShrink: 0, borderLeft: '1px solid var(--border)', backgroundColor: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
               <div style={{ padding: '0.55rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
                 <span role="status" style={{ fontFamily: 'var(--f-body)', fontSize: '0.68rem', color: saveStatus === 'saved' ? 'var(--success)' : 'var(--muted)' }}>{saveStatus === 'saving' ? 'Saving changes…' : saveStatus === 'saved' ? 'All changes saved' : 'Changes not saved'}{qualitySummary ? ` · ${qualitySummary}` : ''}</span>
-                {saveStatus === 'unsaved' && <button onClick={handleSaveChanges} style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: '6px', color: 'var(--accent)', padding: '0.25rem 0.55rem', cursor: 'pointer', fontSize: '0.68rem' }}>Save changes</button>}
+                {saveStatus === 'unsaved' && (projectId ? <button onClick={handleSaveChanges} style={{ background: 'none', border: '1px solid var(--border2)', borderRadius: '6px', color: 'var(--accent)', padding: '0.25rem 0.55rem', cursor: 'pointer', fontSize: '0.68rem' }}>Save changes</button> : <span style={{ fontFamily: 'var(--f-body)', fontSize: '0.65rem', color: 'var(--muted)' }}>Download HTML to keep a copy</span>)}
               </div>
               <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <div>
