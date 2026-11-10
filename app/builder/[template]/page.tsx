@@ -612,7 +612,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template: selectedIndustry || template, reviews }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, industry: selectedIndustry, reviews }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -650,7 +650,7 @@ export default function BuilderPage() {
       const res = await fetch('/api/projects/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: businessName, city, template: selectedIndustry || template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
+        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
       })
       const saved = await res.json().catch(() => ({}))
       if (!res.ok || !saved.project?.id) {
