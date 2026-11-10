@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import {
   auditGeneratedHtml,
   buildDesignBlueprint,
@@ -86,4 +87,24 @@ test('structural audit rejects missing or duplicate section identifiers', () => 
 </main></body></html>`
   const audit = auditGeneratedHtml(html)
   assert.equal(audit.checks.sectionStructure, false)
+})
+
+test('benchmark fixture covers all six required business briefs', async () => {
+  const raw = await readFile(new URL('./fixtures/generation-benchmark-briefs.json', import.meta.url), 'utf8')
+  const benchmarkBriefs = JSON.parse(raw)
+  assert.equal(benchmarkBriefs.length, 6)
+
+  const expectedIndustries = new Set([
+    'restaurant',
+    'saas',
+    'agency',
+    'professional-services',
+    'ecommerce',
+    'portfolio',
+  ])
+  const actualIndustries = new Set(
+    benchmarkBriefs.map((brief) => buildDesignBlueprint(brief).industry)
+  )
+  assert.deepEqual(actualIndustries, expectedIndustries)
+  assert.ok(benchmarkBriefs.every((brief) => brief.businessName && brief.offering && brief.goal))
 })
