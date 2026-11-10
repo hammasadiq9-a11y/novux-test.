@@ -39,13 +39,23 @@ const FONTS = `
   ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
 
   nav[style*="position: sticky"] { padding-inline: clamp(1rem, 4vw, 2.5rem) !important; }
+  .dash-nav-links { display: flex; align-items: center; gap: 0.25rem; }
+  .dash-nav-link { border: 1px solid transparent; background: transparent; color: var(--muted); border-radius: 8px; padding: 0.55rem 0.8rem; font: 600 0.8rem var(--f-body); cursor: pointer; transition: background 160ms, color 160ms, border-color 160ms; }
+  .dash-nav-link:hover, .dash-nav-link[aria-current="page"] { color: var(--text); background: var(--accent-dim); border-color: var(--border); }
+  .dash-mobile-toggle { display: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); border-radius: 8px; padding: 0.55rem 0.75rem; font: 600 0.8rem var(--f-body); }
+  .dash-mobile-panel { display: none; }
+  .dash-project-search { width: min(100%, 320px); border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 9px; padding: 0.7rem 0.85rem; font: 500 0.82rem var(--f-body); }
+  .dash-project-search::placeholder { color: var(--muted); }
   nav[style*="position: sticky"] > span { font-family: var(--f-display) !important; font-weight: 800 !important; letter-spacing: -0.06em !important; }
   main[style*="max-width: 1160px"] { width: 100%; padding: clamp(2.5rem, 6vw, 4rem) clamp(1rem, 4vw, 2.5rem) 7rem !important; }
   button { -webkit-tap-highlight-color: transparent; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   @media (max-width: 640px) {
-    nav[style*="position: sticky"] { gap: 0.75rem !important; min-height: 64px; flex-wrap: wrap; }
-    nav[style*="position: sticky"] > div { flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem !important; }
+    nav[style*="position: sticky"] { gap: 0.75rem !important; min-height: 64px; flex-wrap: nowrap; }
+    .dash-nav-links { display: none; }
+    .dash-mobile-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    .dash-mobile-panel { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem 1rem 1rem; border-bottom: 1px solid var(--border); background: rgba(11,13,20,0.97); }
+    .dash-mobile-panel .dash-nav-link { text-align: left; width: 100%; padding: 0.75rem; }
     main[style*="max-width: 1160px"] { padding-top: 2.5rem !important; }
   }
 
@@ -582,6 +592,8 @@ export default function DashboardPage() {
   const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [projectQuery, setProjectQuery] = useState('')
 useEffect(() => {
   const init = async () => {
     const { data: { session } } = await supabase.auth.getSession()
@@ -652,6 +664,8 @@ useEffect(() => {
   const hour     = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 
+  const filteredSites = sites.filter(site => `${site.name} ${site.template}`.toLowerCase().includes(projectQuery.trim().toLowerCase()))
+
   const stats = [
     { label: 'Sites Built',    value: loading ? '—' : String(sites.length),                                                                                                        sub: 'Total generations' },
     { label: 'This Month',     value: loading ? '—' : String(sites.filter(s => { const d = new Date(s.createdAt); const n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear() }).length),                                sub: 'New this month'    },
@@ -664,27 +678,47 @@ useEffect(() => {
       {toDelete && <DeleteModal name={toDelete.name} onConfirm={() => deleteSite(toDelete.id)} onCancel={() => setToDelete(null)} />}
 
       {/* ── Nav ── */}
-      <nav ref={navRef} style={{ opacity: 0, position: 'sticky', top: 0, zIndex: 50, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.9)' }}>
-        <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.3rem', letterSpacing: '0.06em', cursor: 'pointer' }} onClick={() => router.push('/')}>
-          NOV<span style={{ color: 'var(--accent)' }}>UX</span>
-        </span>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <Btn variant="ghost" size="sm" onClick={() => router.push('/lead-finder')}>✦ Lead Finder</Btn>
-          {isAdmin && <Btn variant="ghost" size="sm" onClick={() => router.push('/admin')}>⚡ Admin</Btn>}
+      <nav ref={navRef} style={{ opacity: 0, position: 'sticky', top: 0, zIndex: 50, borderBottom: '1px solid var(--border)', padding: '0.85rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.94)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', minWidth: 0 }}>
+          <span style={{ fontFamily: 'var(--f-display)', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.07em', cursor: 'pointer', flexShrink: 0 }} onClick={() => router.push('/')}>
+            NOV<span style={{ color: 'var(--accent)' }}>UX</span>
+          </span>
+          <div className="dash-nav-links" aria-label="Main navigation">
+            <button className="dash-nav-link" aria-current="page" onClick={() => router.push('/dashboard')}>Overview</button>
+            <button className="dash-nav-link" onClick={() => router.push('/templates')}>Templates</button>
+            <button className="dash-nav-link" onClick={() => router.push('/lead-finder')}>Lead Finder</button>
+            {isAdmin && <button className="dash-nav-link" onClick={() => router.push('/admin')}>Admin</button>}
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
           <Btn variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login') }}>Sign out</Btn>
           <Btn variant="accent" size="sm" onClick={() => router.push('/templates')}>+ New site</Btn>
+          <button className="dash-mobile-toggle" aria-expanded={mobileMenuOpen} aria-controls="dash-mobile-menu" onClick={() => setMobileMenuOpen(open => !open)}>{mobileMenuOpen ? 'Close' : 'Menu'}</button>
         </div>
       </nav>
+      {mobileMenuOpen && <div id="dash-mobile-menu" className="dash-mobile-panel">
+        <button className="dash-nav-link" aria-current="page" onClick={() => { router.push('/dashboard'); setMobileMenuOpen(false) }}>Overview</button>
+        <button className="dash-nav-link" onClick={() => { router.push('/templates'); setMobileMenuOpen(false) }}>Templates</button>
+        <button className="dash-nav-link" onClick={() => { router.push('/lead-finder'); setMobileMenuOpen(false) }}>Lead Finder</button>
+        {isAdmin && <button className="dash-nav-link" onClick={() => { router.push('/admin'); setMobileMenuOpen(false) }}>Admin</button>}
+      </div>}
 
       <main style={{ maxWidth: '1160px', margin: '0 auto', padding: '4rem 2.5rem 10rem' }}>
 
         {/* ── Greeting ── */}
         <div ref={heroRef} style={{ opacity: 0, marginBottom: '3.5rem' }}>
-          <Label style={{ display: 'block', marginBottom: '1.25rem' }}>{greeting.toUpperCase()}, {userName.toUpperCase()}</Label>
-          <Rule style={{ marginBottom: '2rem' }} />
-          <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.5rem,5vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95 }}>
-            Your<br /><span style={{ color: 'var(--accent)' }}>Dashboard.</span>
-          </h2>
+          <Label style={{ display: 'block', marginBottom: '1rem' }}>{greeting.toUpperCase()}, {userName.toUpperCase()}</Label>
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '2rem', flexWrap: 'wrap' }}>
+            <div>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.5rem,5vw,4rem)', fontWeight: 800, letterSpacing: '-0.065em', lineHeight: 1.02 }}>
+                Your workspace<span style={{ color: 'var(--accent)' }}>.</span>
+              </h2>
+              <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.95rem', color: 'var(--muted)', lineHeight: 1.65, maxWidth: '540px', marginTop: '0.9rem' }}>
+                Create, manage and improve your websites from one place.
+              </p>
+            </div>
+            <Btn variant="accent" onClick={() => router.push('/templates')}>Create a website →</Btn>
+          </div>
         </div>
 
         {/* ── Stats ── */}
@@ -696,18 +730,30 @@ useEffect(() => {
         </div>
 
         {/* ── Sites ── */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-          <Label>RECENT SITES</Label>
-          {sites.length > 0 && <Btn variant="ghost" size="sm" onClick={() => router.push('/templates')}>+ New site</Btn>}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+          <div>
+            <Label>YOUR PROJECTS</Label>
+            <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.78rem', marginTop: '0.35rem' }}>{sites.length} {sites.length === 1 ? 'website' : 'websites'} in your workspace</p>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap', flex: '1 1 300px', justifyContent: 'flex-end' }}>
+            {sites.length > 0 && <input className="dash-project-search" aria-label="Search projects" placeholder="Search by project or template…" value={projectQuery} onChange={e => setProjectQuery(e.target.value)} />}
+            {sites.length > 0 && <Btn variant="ghost" size="sm" onClick={() => router.push('/templates')}>+ New site</Btn>}
+          </div>
         </div>
         <Rule style={{ marginBottom: '1.5rem' }} />
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem', marginBottom: '4rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '1.1rem', marginBottom: '4rem' }}>
           {loading
             ? [0,1,2].map(i => <CardSkeleton key={i} />)
             : sites.length === 0
             ? <EmptyState onBuild={() => router.push('/templates')} />
-            : sites.map((site, i) => <SiteCard key={site.id} site={site} index={i} onDelete={(id, name) => setToDelete({ id, name })} />)
+            : filteredSites.length === 0
+            ? <div style={{ gridColumn: '1 / -1', border: '1px dashed var(--border)', borderRadius: '12px', padding: '2.5rem 1.5rem', textAlign: 'center' }}>
+                <p style={{ fontFamily: 'var(--f-display)', fontWeight: 700, color: 'var(--text)', marginBottom: '0.4rem' }}>No matching projects</p>
+                <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.82rem', color: 'var(--muted)', marginBottom: '1rem' }}>Try another project name or template.</p>
+                <Btn variant="ghost" size="sm" onClick={() => setProjectQuery('')}>Clear search</Btn>
+              </div>
+            : filteredSites.map((site, i) => <SiteCard key={site.id} site={site} index={i} onDelete={(id, name) => setToDelete({ id, name })} />)
           }
         </div>
 
