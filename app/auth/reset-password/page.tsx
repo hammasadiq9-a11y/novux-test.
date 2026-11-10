@@ -80,7 +80,7 @@ export default function ResetPasswordPage() {
       <div style={{ position: 'absolute', width: '500px', height: '500px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(139,124,255,0.05) 0%, transparent 70%)', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', pointerEvents: 'none', opacity: cardHovered ? 1 : 0.6, transition: 'opacity 400ms' }} />
 
       <div ref={logoRef} style={{ opacity: 0, textAlign: 'center', marginBottom: '2.5rem', cursor: 'pointer' }} onClick={() => router.push('/')}>
-        <h1 style={{ fontFamily: "'Syne', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff' }}>
+        <h1 style={{ fontFamily: "'Manrope', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff' }}>
           NOV<span style={{ color: '#8B7CFF' }}>UX</span>
         </h1>
         <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.7rem', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginTop: '0.375rem' }}>
@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
         style={{ opacity: 0, width: '100%', maxWidth: '420px', backgroundColor: '#111111', border: `1px solid ${cardHovered ? 'rgba(139,124,255,0.2)' : 'rgba(255,255,255,0.07)'}`, borderRadius: '24px', padding: '2.5rem', boxShadow: cardHovered ? '0 0 60px rgba(139,124,255,0.06), 0 32px 80px rgba(0,0,0,0.5)' : '0 32px 80px rgba(0,0,0,0.5)', transition: 'border-color 350ms, box-shadow 350ms' }}>
 
         <div style={{ marginBottom: '2rem' }}>
-          <h2 style={{ fontFamily: "'Syne', sans-serif", fontSize: '1.625rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', marginBottom: '0.375rem' }}>
+          <h2 style={{ fontFamily: "'Manrope', sans-serif", fontSize: '1.625rem', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', marginBottom: '0.375rem' }}>
             Set new password.
           </h2>
           <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', color: 'rgba(255,255,255,0.35)' }}>
@@ -136,7 +136,7 @@ export default function ResetPasswordPage() {
 
         <button ref={btnRef} onClick={handleReset} disabled={loading}
           onMouseMove={onBtnMove} onMouseEnter={onBtnEnter} onMouseLeave={onBtnLeave}
-          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
+          style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(139,124,255,0.5)' : '#8B7CFF', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Manrope', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
           {loading ? 'Updating…' : 'Update Password →'}
         </button>
 
