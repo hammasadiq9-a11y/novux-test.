@@ -12,11 +12,11 @@ export type GenerationSafetyAudit = {
 
 function hasValidInternalAnchors(html: string): boolean {
   const ids = new Set(
-    [...html.matchAll(/\\bid=["']([^"']+)["']/gi)].map((match) => match[1])
+    [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map((match) => match[1])
   )
-  const anchors = [...html.matchAll(/<a\\b([^>]*)>/gi)]
+  const anchors = [...html.matchAll(/<a\b([^>]*)>/gi)]
   return anchors.every((match) => {
-    const href = match[1].match(/\\bhref=["']([^"']*)["']/i)?.[1]
+    const href = match[1].match(/\bhref=["']([^"']*)["']/i)?.[1]
     if (href == null || href.trim() === '#') return false
     if (!href.startsWith('#')) return true
     return ids.has(href.slice(1))
@@ -24,21 +24,21 @@ function hasValidInternalAnchors(html: string): boolean {
 }
 
 function hasNamedLinks(html: string): boolean {
-  const anchors = [...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)]
+  const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
   return anchors.every((match) => {
     const attributes = match[1]
     const content = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim()
-    return Boolean(content) || /\\b(?:aria-label|title)=["'][^"']+["']/i.test(attributes)
+    return Boolean(content) || /\b(?:aria-label|title)=["'][^"']+["']/i.test(attributes)
   })
 }
 
 export function auditGenerationSafety(html: string): GenerationSafetyAudit {
   const checks = {
-    htmlLanguage: /<html\\b[^>]*\\blang=["'][a-z]{2,3}(?:-[A-Za-z0-9]+)?["']/i.test(html),
+    htmlLanguage: /<html\b[^>]*\blang=["'][a-z]{2,3}(?:-[A-Za-z0-9]+)?["']/i.test(html),
     internalAnchors: hasValidInternalAnchors(html),
     namedLinks: hasNamedLinks(html),
-    noInlineEventHandlers: !/<[a-z][^>]*\\son[a-z]+\\s*=/i.test(html),
-    noDangerousUrls: !/(?:href|src|action)\\s*=\\s*["']\\s*javascript:/i.test(html),
+    noInlineEventHandlers: !/<[a-z][^>]*\son[a-z]+\s*=/i.test(html),
+    noDangerousUrls: !/(?:href|src|action)\s*=\s*["']\s*javascript:/i.test(html),
   }
   const warningMessages: Record<keyof typeof checks, string> = {
     htmlLanguage: 'The root HTML element needs a valid language declaration.',
