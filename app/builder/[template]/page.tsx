@@ -6,27 +6,27 @@ import gsap from 'gsap'
 import { supabase } from '@/lib/supabase'
 
 const FONTS = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
-  @import url('https://api.fontshare.com/v2/css?f[]=clash-display@600,700&f[]=satoshi@400,500,600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+  
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   :root {
-    --bg:       #050505;
-    --surface:  #0f0f0f;
-    --surface2: #161616;
+    --bg: #0B0D14;
+    --surface: #121522;
+    --surface2: #191D2E;
     --border:   rgba(255,255,255,0.07);
     --border2:  rgba(255,255,255,0.12);
-    --text:     #EFEFEF;
-    --muted:    rgba(239,239,239,0.35);
-    --accent:   #E8FF47;
-    --accent-dim: rgba(232,255,71,0.08);
-    --accent-mid: rgba(232,255,71,0.18);
-    --danger:   #FF4D4D;
-    --success:  #4ade80;
-    --f-display: 'Clash Display', sans-serif;
-    --f-label:   'Bebas Neue', sans-serif;
-    --f-body:    'Satoshi', sans-serif;
+    --text: #F4F5FC;
+    --muted: rgba(226,229,245,0.58);
+    --accent: #8B7CFF;
+    --accent-dim: rgba(139,124,255,0.10);
+    --accent-mid: rgba(139,124,255,0.19);
+    --danger: #FF647C;
+    --success: #62D6A5;
+    --f-display: 'Manrope', sans-serif;
+    --f-label: 'DM Mono', monospace;
+    --f-body: 'DM Sans', sans-serif;
   }
 
   html { background: var(--bg); color: var(--text); }
@@ -159,7 +159,7 @@ function Input({ value, onChange, onKeyDown, placeholder, autoFocus = false }: {
     <input autoFocus={autoFocus} value={value} onChange={e => onChange(e.target.value)} onKeyDown={onKeyDown} placeholder={placeholder}
       style={{ width: '100%', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem 1.25rem', color: 'var(--text)', fontSize: '1rem', fontFamily: 'var(--f-body)', outline: 'none', transition: 'border-color 200ms' }}
       onFocus={e => (e.target.style.borderColor = 'var(--accent)')}
-      onBlur={e  => (e.target.style.borderColor = value ? 'rgba(232,255,71,0.4)' : 'rgba(255,255,255,0.07)')}
+      onBlur={e  => (e.target.style.borderColor = value ? 'rgba(139,124,255,0.4)' : 'rgba(255,255,255,0.07)')}
     />
   )
 }
@@ -169,7 +169,7 @@ function Textarea({ value, onChange, placeholder, rows = 4 }: { value: string; o
     <textarea autoFocus value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} rows={rows}
       style={{ width: '100%', backgroundColor: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem 1.25rem', color: 'var(--text)', fontSize: '1rem', fontFamily: 'var(--f-body)', outline: 'none', resize: 'none', lineHeight: 1.6, transition: 'border-color 200ms' }}
       onFocus={e => (e.target.style.borderColor = 'var(--accent)')}
-      onBlur={e  => (e.target.style.borderColor = value ? 'rgba(232,255,71,0.4)' : 'rgba(255,255,255,0.07)')}
+      onBlur={e  => (e.target.style.borderColor = value ? 'rgba(139,124,255,0.4)' : 'rgba(255,255,255,0.07)')}
     />
   )
 }
@@ -233,7 +233,7 @@ function VariationPicker({ variations, onPick, onRegenerate }: { variations: str
         <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 640px)', justifyContent: 'center', gap: '1.5rem', marginBottom: '3rem' }}>
           {variations.map((html, i) => (
             <div key={i} onClick={() => onPick(html)} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}
-              style={{ borderRadius: '16px', overflow: 'hidden', border: `1px solid ${hovered === i ? 'rgba(232,255,71,0.35)' : 'var(--border)'}`, backgroundColor: 'var(--surface)', cursor: 'pointer', transition: 'border-color 250ms, transform 300ms', transform: hovered === i ? 'translateY(-6px)' : 'translateY(0)', opacity: 0 }}>
+              style={{ borderRadius: '16px', overflow: 'hidden', border: `1px solid ${hovered === i ? 'rgba(139,124,255,0.35)' : 'var(--border)'}`, backgroundColor: 'var(--surface)', cursor: 'pointer', transition: 'border-color 250ms, transform 300ms', transform: hovered === i ? 'translateY(-6px)' : 'translateY(0)', opacity: 0 }}>
               <div style={{ backgroundColor: 'var(--surface2)', padding: '0.7rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 {['rgba(255,100,100,0.5)', 'rgba(255,200,50,0.5)', 'rgba(100,220,100,0.5)'].map((c, j) => <div key={j} style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: c }} />)}
                 <div style={{ flex: 1, height: '20px', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: '4px', marginLeft: '0.5rem', display: 'flex', alignItems: 'center', paddingLeft: '0.5rem' }}>
@@ -615,7 +615,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
                     onFocus={e => (e.target.style.borderColor = 'var(--accent)')}
                     onBlur={e  => (e.target.style.borderColor = 'var(--border)')} />
                   <button onClick={handleRevision} disabled={!revInput.trim() || isRevising}
-                    style={{ width: '36px', height: '36px', borderRadius: '8px', border: 'none', flexShrink: 0, backgroundColor: revInput.trim() && !isRevising ? 'var(--accent)' : 'var(--accent-dim)', color: revInput.trim() && !isRevising ? '#000' : 'rgba(232,255,71,0.3)', cursor: revInput.trim() && !isRevising ? 'pointer' : 'not-allowed', fontWeight: 900, fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 200ms' }}>↑</button>
+                    style={{ width: '36px', height: '36px', borderRadius: '8px', border: 'none', flexShrink: 0, backgroundColor: revInput.trim() && !isRevising ? 'var(--accent)' : 'var(--accent-dim)', color: revInput.trim() && !isRevising ? '#000' : 'rgba(139,124,255,0.3)', cursor: revInput.trim() && !isRevising ? 'pointer' : 'not-allowed', fontWeight: 900, fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 200ms' }}>↑</button>
                 </div>
                 <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.62rem', color: 'var(--muted)', marginTop: '0.4rem', textAlign: 'center', opacity: 0.5 }}>Enter to send · Shift+Enter for new line</p>
               </div>
