@@ -31,6 +31,8 @@ test('project updates require authentication and enforce project ownership', () 
   assert.match(updateRoute, /\.eq\('user_id', user\.id\)/)
   assert.match(updateRoute, /validateHtml\(html\)/)
   assert.match(updateRoute, /rateLimitAsync/)
+  assert.match(updateRoute, /auditGeneratedHtml\(html\)/)
+  assert.match(updateRoute, /hasCriticalGenerationSafetyFailures\(qualityAudit\)/)
 })
 
 test('revisions are validated before they can replace the preview', () => {
