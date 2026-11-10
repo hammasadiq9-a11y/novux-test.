@@ -12,33 +12,57 @@ export type GenerationSafetyAudit = {
 
 function hasValidInternalAnchors(html: string): boolean {
   const ids = new Set(
-    [...html.matchAll(/\bid=["']([^"']+)["']/gi)].map((match) => match[1])
+    [...html.matchAll(/\\bid=["']([^"']+)["']/gi)].map((match) => match[1])
   )
-  const anchors = [...html.matchAll(/<a\b([^>]*)>/gi)]
+  const anchors = [...html.matchAll(/<a\\b([^>]*)>/gi)]
   return anchors.every((match) => {
-    const href = match[1].match(/\bhref=["']([^"']*)["']/i)?.[1]
-    if (href == null || href.trim() === '#') return false
-    if (!href.startsWith('#')) return true
-    return ids.has(href.slice(1))
+    const href = match[1].match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\x60]+))/i)
+    const value = href?.[1] ?? href?.[2] ?? href?.[3]
+    if (value == null || value.trim() === '#') return false
+    if (!value.startsWith('#')) return true
+
+    let fragment = value.slice(1)
+    try {
+      fragment = decodeURIComponent(fragment)
+    } catch {
+      // Keep the original fragment. A malformed escape will not match an id.
+    }
+    return ids.has(fragment)
   })
 }
 
 function hasNamedLinks(html: string): boolean {
-  const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+  const anchors = [...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)]
   return anchors.every((match) => {
     const attributes = match[1]
     const content = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim()
-    return Boolean(content) || /\b(?:aria-label|title)=["'][^"']+["']/i.test(attributes)
+    return Boolean(content) || /\\b(?:aria-label|title)\\s*=\\s*(?:"[^"]+"|'[^']+')/i.test(attributes)
+  })
+}
+
+function decodeRelevantHtmlEntities(value: string): string {
+  return value
+    .replace(/&#(\\d+);?/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
+    .replace(/&#x([\\da-f]+);?/gi, (_, digits: string) => String.fromCodePoint(parseInt(digits, 16)))
+    .replace(/&colon;/gi, ':')
+}
+
+function hasNoDangerousUrls(html: string): boolean {
+  const attributes = [...html.matchAll(/\\b(?:href|src|action|formaction|xlink:href)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\x60]+))/gi)]
+  return attributes.every((match) => {
+    const rawValue = match[1] ?? match[2] ?? match[3] ?? ''
+    const normalized = decodeRelevantHtmlEntities(rawValue).replace(/[\\u0000-\\u0020\\u007f]/g, '').toLowerCase()
+    return !normalized.startsWith('javascript:')
   })
 }
 
 export function auditGenerationSafety(html: string): GenerationSafetyAudit {
   const checks = {
-    htmlLanguage: /<html\b[^>]*\blang=["'][a-z]{2,3}(?:-[A-Za-z0-9]+)?["']/i.test(html),
+    htmlLanguage: /<html\\b[^>]*\\blang=["'][a-z]{2,3}(?:-[A-Za-z0-9]+)?["']/i.test(html),
     internalAnchors: hasValidInternalAnchors(html),
     namedLinks: hasNamedLinks(html),
-    noInlineEventHandlers: !/<[a-z][^>]*\son[a-z]+\s*=/i.test(html),
-    noDangerousUrls: !/(?:href|src|action)\s*=\s*["']\s*javascript:/i.test(html),
+    noInlineEventHandlers: !/<[a-z][^>]*\\son[a-z][\\w:-]*\\s*=/i.test(html),
+    noDangerousUrls: hasNoDangerousUrls(html),
   }
   const warningMessages: Record<keyof typeof checks, string> = {
     htmlLanguage: 'The root HTML element needs a valid language declaration.',
