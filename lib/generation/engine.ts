@@ -179,7 +179,14 @@ function inferAction(goal = '', industry: Industry): string {
 }
 
 export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
-  const supportedIndustries: Industry[] = [\n    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',\n    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',\n    'community', 'local-business', 'other',\n  ]\n  const industry = brief.industry && supportedIndustries.includes(brief.industry)\n    ? brief.industry\n    : classifyIndustry(brief.template, brief.offering)
+  const supportedIndustries: Industry[] = [
+    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',
+    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
+    'community', 'local-business', 'other',
+  ]
+  const industry = brief.industry && supportedIndustries.includes(brief.industry)
+    ? brief.industry
+    : classifyIndustry(brief.template, brief.offering)
   const audience = brief.targetCustomer?.trim() || 'The audience most likely to need this offer'
   const visualDirection = brief.brandFeel?.trim()
     ? `Interpret the requested brand feel "${brief.brandFeel.trim()}" through a distinctive visual concept appropriate to ${industry}; do not apply a stock theme.`
