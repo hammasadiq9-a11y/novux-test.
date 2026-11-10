@@ -24,11 +24,20 @@ export async function POST(req: NextRequest) {
 
   const {
     businessName, offering, targetCustomer, goal, brandFeel, template,
-    businessDescription, city, reviews,
+    businessDescription, city, reviews, industry,
   } = body
 
   if (!validateText(businessName, 120)) {
     return NextResponse.json({ error: 'A valid businessName is required' }, { status: 400 })
+  }
+
+  const supportedIndustries = new Set([
+    'restaurant', 'saas', 'agency', 'professional-services', 'ecommerce',
+    'portfolio', 'hospitality', 'healthcare', 'education', 'real-estate',
+    'community', 'local-business', 'other',
+  ])
+  if (industry != null && (typeof industry !== 'string' || !supportedIndustries.has(industry))) {
+    return NextResponse.json({ error: 'A valid industry selection is required' }, { status: 400 })
   }
 
   const optionalFields: Array<[unknown, number]> = [
@@ -88,6 +97,7 @@ export async function POST(req: NextRequest) {
     goal: typeof goal === 'string' ? goal : '',
     brandFeel: typeof brandFeel === 'string' ? brandFeel : '',
     template: typeof template === 'string' ? template : '',
+    industry: typeof industry === 'string' ? industry as GenerationBrief['industry'] : undefined,
     businessDescription: typeof businessDescription === 'string' ? businessDescription : '',
     city: typeof city === 'string' ? city : '',
     reviews: Array.isArray(reviews) ? reviews as GenerationBrief['reviews'] : [],
@@ -103,6 +113,7 @@ export async function POST(req: NextRequest) {
       brandFeel: brief.brandFeel,
       city: brief.city,
       template: brief.template,
+      industry: brief.industry,
     },
     sections: blueprint.sections.map((section) => ({
       id: `${section.id.replace(/[^a-z0-9-]/gi, '-')}_01`,
@@ -128,6 +139,7 @@ ${JSON.stringify({
     primaryGoal: brief.goal || null,
     requestedBrandFeel: brief.brandFeel || null,
     businessType: brief.template || null,
+    industry: brief.industry || null,
     description: brief.businessDescription || null,
     cityOrLocation: brief.city || null,
   }, null, 2)}
