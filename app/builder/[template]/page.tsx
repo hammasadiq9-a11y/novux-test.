@@ -56,6 +56,18 @@ const FONTS = `
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+  nav[style*="position: sticky"] { padding-inline: clamp(1rem, 4vw, 2.5rem) !important; }
+  nav[style*="position: sticky"] > span { font-family: var(--f-display) !important; font-weight: 800 !important; letter-spacing: -0.06em !important; }
+  main[style*="max-width: 1160px"] { width: 100%; padding: clamp(2.5rem, 6vw, 4rem) clamp(1rem, 4vw, 2.5rem) 7rem !important; }
+  button { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @media (max-width: 640px) {
+    nav[style*="position: sticky"] { gap: 0.75rem !important; min-height: 64px; flex-wrap: wrap; }
+    nav[style*="position: sticky"] > div { flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem !important; }
+    main[style*="max-width: 1160px"] { padding-top: 2.5rem !important; }
+  }
+
   @keyframes spin    { to { transform: rotate(360deg); } }
   @keyframes fadeUp  { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
   @keyframes shimmer { 0%,100% { opacity:.3; } 50% { opacity:1; } }
@@ -743,7 +755,7 @@ export default function BuilderPage() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
       <style>{FONTS}</style>
-      <nav ref={navRef} style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(5,5,5,0.9)' }}>
+      <nav ref={navRef} style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(11,13,20,0.9)' }}>
         <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.3rem', letterSpacing: '0.06em', cursor: 'pointer' }} onClick={() => router.push('/')}>
           NOV<span style={{ color: 'var(--accent)' }}>UX</span>
         </span>
