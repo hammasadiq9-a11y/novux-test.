@@ -446,9 +446,10 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
 
   const slug = businessName.toLowerCase().replace(/\s+/g, '')
 
-  const DevBtn = ({ icon, d, active }: { icon: string; d: Device; active: boolean }) => (
-    <button onClick={() => setDevice(d)}
-      style={{ width: '32px', height: '32px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', backgroundColor: active ? 'var(--accent-dim)' : 'transparent', color: active ? 'var(--accent)' : 'var(--muted)', transition: 'all 150ms', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+  const renderDeviceButton = (icon: string, d: Device) => (
+    <button key={d} onClick={() => setDevice(d)} aria-label={`Preview ${d} layout`}
+      aria-pressed={device === d}
+      style={{ width: '32px', height: '32px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', backgroundColor: device === d ? 'var(--accent-dim)' : 'transparent', color: device === d ? 'var(--accent)' : 'var(--muted)', transition: 'all 150ms', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       {icon}
     </button>
   )
@@ -471,9 +472,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
             <span style={{ fontFamily: 'var(--f-label)', fontSize: '0.65rem', letterSpacing: '0.08em', color: 'var(--accent)', backgroundColor: 'var(--accent-dim)', border: '1px solid var(--accent-mid)', padding: '0.15rem 0.5rem', borderRadius: '4px', flexShrink: 0 }}>{template.toUpperCase()}</span>
           </div>
           <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '3px' }}>
-            <DevBtn icon="🖥" d="desktop" active={device === 'desktop'} />
-            <DevBtn icon="⬜" d="tablet"  active={device === 'tablet'}  />
-            <DevBtn icon="📱" d="mobile"  active={device === 'mobile'}  />
+            {renderDeviceButton("🖥", "desktop")}
+            {renderDeviceButton("⬜", "tablet")}
+            {renderDeviceButton("📱", "mobile")}
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Btn variant="ghost" size="sm" onClick={onReset}>↺ Rebuild</Btn>
