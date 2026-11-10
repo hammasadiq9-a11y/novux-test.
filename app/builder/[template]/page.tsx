@@ -421,9 +421,9 @@ function DeployModal({ businessName, html, projectId, onClose }: {
 }
 
 // ─── Builder view ─────────────────────────────────────────────────────────────
-function BuilderView({ generatedCode, businessName, template, onReset, onRetrySave, projectId, previewToken, saveError }: {
+function BuilderView({ generatedCode, businessName, template, onReset, onRetrySave, isSavingProject, projectId, previewToken, saveError }: {
   generatedCode: string; businessName: string; template: string
-  onReset: () => void; onRetrySave: () => void; projectId: string | null; previewToken: string | null; saveError: string
+  onReset: () => void; onRetrySave: () => void; isSavingProject: boolean; projectId: string | null; previewToken: string | null; saveError: string
 }) {
   const wrapRef    = useRef<HTMLDivElement>(null)
   const iframeRef  = useRef<HTMLIFrameElement>(null)
@@ -533,10 +533,10 @@ function BuilderView({ generatedCode, businessName, template, onReset, onRetrySa
     <>
       <style>{FONTS}</style>
       <div ref={wrapRef} className="builder-editor" style={{ opacity: 0, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg)' }}>
-        {saveError && (
-          <div role="alert" style={{ padding: '0.75rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.08)', borderBottom: '1px solid rgba(255,77,77,0.25)', color: '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <span>Project not saved: {saveError}. Your generated website is still open.</span>
-            <button onClick={onRetrySave} style={{ border: '1px solid var(--border2)', borderRadius: '7px', padding: '0.45rem 0.75rem', background: 'var(--surface2)', color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--f-body)', fontWeight: 600 }}>Retry save</button>
+        {(saveError || isSavingProject) && (
+          <div role={isSavingProject ? 'status' : 'alert'} style={{ padding: '0.75rem 1.25rem', backgroundColor: isSavingProject ? 'var(--surface)' : 'rgba(255,77,77,0.08)', borderBottom: '1px solid var(--border)', color: isSavingProject ? 'var(--muted)' : '#ff7777', fontFamily: 'var(--f-body)', fontSize: '0.82rem', lineHeight: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <span>{isSavingProject ? 'Saving your project…' : `Project not saved: ${saveError}. Your generated website is still open.`}</span>
+            {saveError && !isSavingProject && <button onClick={onRetrySave} style={{ border: '1px solid var(--border2)', borderRadius: '7px', padding: '0.45rem 0.75rem', background: 'var(--surface2)', color: 'var(--text)', cursor: 'pointer', fontFamily: 'var(--f-body)', fontWeight: 600 }}>Retry save</button>}
           </div>
         )}
         {/* Topbar */}
@@ -717,6 +717,17 @@ export default function BuilderPage() {
 
   const handleGenerate = async () => {
     if (generationLock.current) return
+    if (referenceUrl.trim()) {
+      try {
+        const parsedReference = new URL(referenceUrl.trim())
+        if (parsedReference.protocol !== 'https:' && parsedReference.protocol !== 'http:') throw new Error('Use an http:// or https:// website address.')
+      } catch {
+        setIsError(true)
+        setErrorMessage('Enter a valid reference website URL, including https://, or leave the field blank.')
+        setStep(6)
+        return
+      }
+    }
     generationLock.current = true
     setIsError(false); setErrorMessage(''); setStep(8); setReadyCount(0)
     try {
@@ -775,7 +786,7 @@ export default function BuilderPage() {
     setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setSelectedIndustry(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setColorPalette(''); setTypography(''); setReferenceUrl(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
-  if (step === 10 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} onRetrySave={() => saveSelectedProject(generatedCode)} projectId={projectId} previewToken={previewToken} saveError={isSavingProject ? 'Saving your project…' : saveError} /></>
+  if (step === 10 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} onRetrySave={() => saveSelectedProject(generatedCode)} isSavingProject={isSavingProject} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
   if (step === 9 && variations.length === 1) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 8)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
