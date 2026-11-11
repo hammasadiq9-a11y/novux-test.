@@ -382,15 +382,8 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
         ?.map((part: { text?: string }) => part.text ?? '')
         .join('') ?? ''
       finalHtml = correctionHtml
-        .replace(new RegExp('^\\x60{3}html\\n?'), '')
-        .replace(new RegExp('\\n?\\x60{3}
-  } catch (err) {
-    await releaseReservation()
-    console.error('Generation route error:', err)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
-}
-), '')
+        .replace(/^```html\n?/i, '')
+        .replace(/\n?```$/, '')
         .trim()
 
       if (!validateHtml(finalHtml, MAX_GENERATED_HTML)) {
