@@ -44,7 +44,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Apply non-breaking security updates
-        run: npm audit fix --audit-level=high
+        run: npm audit fix || true
+      # The following audit step is the actual blocking check, so high-severity issues cannot be hidden.
       - name: Verify high-severity advisories are resolved
         run: npm audit --audit-level=high
       - name: Reinstall from the updated lockfile
