@@ -624,20 +624,37 @@ useEffect(() => {
 
     const { data, error } = await supabase
       .from('projects')
-      .select('id,name,template,created_at,html,deployed_url')
+      .select('id,name,template,created_at,content,deployed_url')
       .eq('user_id', session.user.id)
       .order('created_at', { ascending: false })
-    if (error) console.error('Dashboard project load failed:', error)
+    if (error) {
+      console.error('Dashboard project load failed:', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint,
+      })
+    }
     if (data) {
-      setSites(data.map(p => ({
-        id:        p.id,
-        name:      p.name,
-        template:  p.template,
-        createdAt: p.created_at,
-        color:     templateColor(p.template),
-        html:      p.html ?? '',
-        deployedUrl: p.deployed_url ?? null,
-      })))
+      setSites(data.map(p => {
+        const content = p.content && typeof p.content === 'object' && !Array.isArray(p.content)
+          ? p.content as Record<string, unknown>
+          : {}
+        const html = typeof content.html === 'string'
+          ? content.html
+          : typeof content.generatedHtml === 'string'
+            ? content.generatedHtml
+            : ''
+        return {
+          id: p.id,
+          name: p.name,
+          template: p.template,
+          createdAt: p.created_at,
+          color: templateColor(p.template),
+          html,
+          deployedUrl: p.deployed_url ?? null,
+        }
+      }))
     }
     setLoading(false)
   }
