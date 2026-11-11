@@ -52,7 +52,7 @@ function parseHTML(html: string) {
   const metaTitle       = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? ''
   const metaDescriptionTag = html.match(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/i)?.[0] ?? ''
   const metaDesc        = metaDescriptionTag.match(/\bcontent=["']([^"']+)["']/i)?.[1]?.trim() ?? ''
-    const metaOgTitle     = /<meta[^>]+property=["']og:title["']/i.test(html)
+  const metaOgTitle     = /<meta[^>]+property=["']og:title["']/i.test(html)
   const metaOgDesc      = /<meta[^>]+property=["']og:description["']/i.test(html)
   const metaOgImage     = /<meta[^>]+property=["']og:image["']/i.test(html)
   const metaTwitterCard = /<meta[^>]+name=["']twitter:card["']/i.test(html)
@@ -60,7 +60,7 @@ function parseHTML(html: string) {
   const metaViewport    = Boolean(metaViewportTag)
   const viewportContent = metaViewportTag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? ''
   const viewportAllowsZoom = metaViewport && !/(?:user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0*)?)/i.test(viewportContent)
-    const metaThemeColor  = /<meta[^>]+name=["']theme-color["']/i.test(html)
+  const metaThemeColor  = /<meta[^>]+name=["']theme-color["']/i.test(html)
   const responsiveRules = /@media\s*\(|\bflex-wrap\s*:\s*wrap\b|grid-template-columns\s*:/i.test(html)
   const canonical       = /<link[^>]+rel=["']canonical["']/i.test(html)
   const schemaLD        = /<script[^>]+type=["']application\/ld\+json["']/i.test(html)
@@ -335,7 +335,7 @@ function buildAccessibility(p: ReturnType<typeof parseHTML>): Category {
       p.metaViewport,
       'Viewport permits user scaling',
       'Viewport disables or restricts user zoom — remove user-scalable=no and restrictive maximum-scale values',
-      'Missing viewport meta — zooming may be broken',      'Missing viewport meta — zooming may be broken',
+      'Missing viewport meta — zooming may be broken',
     ),
   ]
   return { id: 'accessibility', label: 'Accessibility', checks, score: score(checks) }

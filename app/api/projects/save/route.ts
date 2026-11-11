@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const { name, template, state, city, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl } = body
   const html = websiteValidation.html
 
-  const optionalTextFields:  const optionalTextFields: Array<[unknown, number]> = [
+  const optionalTextFields: Array<[unknown, number]> = [
     [template, 80],
     [city, 120],
     [offering, 1000],
