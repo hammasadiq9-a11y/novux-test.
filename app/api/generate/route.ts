@@ -231,24 +231,45 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
 
   try {
     let response: Response | null = null
+    let lastFetchError: unknown = null
 
     for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt++) {
-      response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey,
-          },
-          signal: AbortSignal.timeout(60_000),
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: { maxOutputTokens: 16000, temperature: 0.85 },
-          }),
+      try {
+        response = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            signal: AbortSignal.timeout(60_000),
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+              generationConfig: { maxOutputTokens: 16000, temperature: 0.85 },
+            }),
+          }
+        )
+        lastFetchError = null
+      } catch (err) {
+        response = null
+        lastFetchError = err
+        const errorName = err instanceof Error ? err.name : ''
+        const isRetryableNetworkError =
+          err instanceof TypeError || errorName === 'TimeoutError' || errorName === 'AbortError'
+
+        if (!isRetryableNetworkError || attempt === MAX_GEMINI_ATTEMPTS) {
+          break
         }
-      )
+
+        const delay = Math.min(1_000 * 2 ** (attempt - 1), 8_000)
+        console.warn(
+          `Gemini request failed with ${errorName || 'a network error'}. Retrying attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS} in ${delay}ms.`
+        )
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        continue
+      }
 
       if (response.ok) break
 
@@ -260,14 +281,25 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
       console.warn(
         `Gemini returned HTTP ${response.status}. Retrying attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS} in ${delay}ms.`
       )
-      await response.body?.cancel()
+      try {
+        await response.body?.cancel()
+      } catch (cancelError) {
+        console.warn('Could not cancel failed Gemini response body:', cancelError)
+      }
       await new Promise((resolve) => setTimeout(resolve, delay))
     }
 
     if (!response?.ok) {
-      const status = response?.status ?? 502
-      const errorBody = response ? await response.text() : 'No response received from Gemini'
-      console.error('Gemini generation error after retries:', status, errorBody)
+      if (lastFetchError) {
+        console.error('Gemini request failed after retries:', lastFetchError)
+      } else if (response) {
+        const status = response.status
+        const errorBody = await response.text()
+        console.error('Gemini generation error after retries:', status, errorBody)
+      } else {
+        console.error('Gemini request ended without a response after retries.')
+      }
+
       await releaseReservation()
       return NextResponse.json({
         error: 'The AI service is temporarily unavailable. Please try again shortly.',
