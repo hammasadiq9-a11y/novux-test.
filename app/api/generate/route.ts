@@ -206,7 +206,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
     return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
   }
 
-  const { data: reserved, error: reservationError } = await supabaseAdmin.rpc('reserve_generation_slot', {
+  const { data: reservationId, error: reservationError } = await supabaseAdmin.rpc('reserve_generation_slot_v2', {
     p_user_id: user.id,
     p_free_limit: 3,
   })
@@ -214,7 +214,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
     console.error('Generation quota reservation failed:', reservationError)
     return NextResponse.json({ error: 'Generation quota service is unavailable' }, { status: 503 })
   }
-  if (reserved !== true) {
+  if (typeof reservationId !== 'string' || !reservationId) {
     return NextResponse.json({
       error: 'limit_reached',
       message: 'You have used all 3 free generations. Upgrade to Pro for more.',
@@ -225,7 +225,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
   const releaseReservation = async () => {
     if (!reservationHeld) return
     reservationHeld = false
-    const { error } = await supabaseAdmin.rpc('release_generation_slot', { p_user_id: user.id })
+    const { error } = await supabaseAdmin.rpc('release_generation_slot_v2', { p_reservation_id: reservationId, p_user_id: user.id })
     if (error) console.error('Could not release failed generation reservation:', error)
   }
 
@@ -402,6 +402,15 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
       }, { status: 502 })
     }
 
+    const { data: reservationCompleted, error: completionError } = await supabaseAdmin.rpc('complete_generation_slot_v2', {
+      p_reservation_id: reservationId,
+      p_user_id: user.id,
+    })
+    if (completionError || reservationCompleted !== true) {
+      console.error('Could not finalize successful generation reservation:', completionError)
+      await releaseReservation()
+      return NextResponse.json({ error: 'Website generated, but usage could not be recorded. Please try again.' }, { status: 503 })
+    }
     reservationHeld = false
     return NextResponse.json({
       html: finalHtml,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, readJsonBody, rateLimitAsync } from '@/lib/server-auth'
-import { auditGeneratedHtml, hasCriticalGenerationSafetyFailures } from '@/lib/generation/engine'
+import { getAdminClient, requireUser, readJsonBody, rateLimitAsync } from '@/lib/server-auth'
+import { validateGeneratedWebsite } from '@/lib/generation/validation'
 
 const supabase = getAdminClient()
 
@@ -19,14 +19,15 @@ export async function POST(req: NextRequest) {
   const projectId = body?.projectId
   const html = body?.html
   const state = body?.state
-  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId) || !validateHtml(html)) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
     return NextResponse.json({ error: 'Invalid project update payload' }, { status: 400 })
   }
-  if (state != null && (typeof state !== 'object' || Array.isArray(state) || JSON.stringify(state).length > 50_000)) return NextResponse.json({ error: 'Project state is invalid or too large' }, { status: 400 })
-  const qualityAudit = auditGeneratedHtml(html)
-  if (qualityAudit.score < 55 || hasCriticalGenerationSafetyFailures(qualityAudit)) {
-    return NextResponse.json({ error: 'Website changes did not pass the required structure and safety checks.', qualityWarnings: qualityAudit.warnings }, { status: 400 })
+  const websiteValidation = validateGeneratedWebsite(html)
+  if (!websiteValidation.ok) {
+    return NextResponse.json({ error: 'Website changes did not pass the required structure and safety checks.', qualityWarnings: websiteValidation.warnings }, { status: 400 })
   }
+  const safeHtml = websiteValidation.html
+  if (state != null && (typeof state !== 'object' || Array.isArray(state) || JSON.stringify(state).length > 50_000)) return NextResponse.json({ error: 'Project state is invalid or too large' }, { status: 400 })
 
   // Load only an owned project, then preserve its existing JSONB metadata.
   const { data: existing, error: lookupError } = await supabase.from('projects').select('content').eq('id', projectId).eq('user_id', user.id).maybeSingle()
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
   }
   if (!existing) return NextResponse.json({ error: 'Project not found or access denied' }, { status: 404 })
   const existingContent = existing.content && typeof existing.content === 'object' && !Array.isArray(existing.content) ? existing.content as Record<string, unknown> : {}
-  const updates: Record<string, unknown> = { content: { ...existingContent, html } }
+  const updates: Record<string, unknown> = { content: { ...existingContent, html: safeHtml } }
   if (state && typeof state === 'object') updates.state = state
   const { data, error } = await supabase.from('projects').update(updates).eq('id', projectId).eq('user_id', user.id).select('id').maybeSingle()
   if (error) {

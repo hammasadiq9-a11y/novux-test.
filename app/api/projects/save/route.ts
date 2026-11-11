@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
-import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { validateGeneratedWebsite } from '@/lib/generation/validation'
 
 const supabase = getAdminClient()
 
@@ -16,12 +17,21 @@ export async function POST(req: NextRequest) {
   const parsedBody = await readJsonBody(req, 650_000)
   if (!parsedBody.ok) return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large' : 'Invalid request body' }, { status: parsedBody.status })
   const body = parsedBody.value as Record<string, unknown>
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !validateText(body.name, 120) || !validateHtml(body.html)) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !validateText(body.name, 120)) {
     return NextResponse.json({ error: 'Invalid project payload' }, { status: 400 })
   }
+  const websiteValidation = validateGeneratedWebsite(body.html)
+  if (!websiteValidation.ok) {
+    return NextResponse.json({
+      error: websiteValidation.reason === 'quality' ? 'The website did not pass the required safety and accessibility checks.' : 'Invalid project HTML',
+      qualityWarnings: websiteValidation.warnings,
+    }, { status: 400 })
+  }
 
-  const { name, template, html, state, city, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl } = body
-  const optionalTextFields: Array<[unknown, number]> = [
+  const { name, template, state, city, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl } = body
+  const html = websiteValidation.html
+
+  const optionalTextFields:  const optionalTextFields: Array<[unknown, number]> = [
     [template, 80],
     [city, 120],
     [offering, 1000],

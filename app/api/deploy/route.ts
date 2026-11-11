@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateHtml, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { getAdminClient, requireUser, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { validateGeneratedWebsite } from '@/lib/generation/validation'
 
 const CF_ACCOUNT  = process.env.CLOUDFLARE_ACCOUNT_ID!
 const CF_TOKEN    = process.env.CLOUDFLARE_API_TOKEN!
@@ -89,9 +90,17 @@ export async function POST(req: NextRequest) {
     }
     const { html, projectId } = body
 
-    if (!validateHtml(html) || typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
-      return NextResponse.json({ error: 'A valid projectId and html are required' }, { status: 400 })
+    if (typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
+      return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
     }
+    const websiteValidation = validateGeneratedWebsite(html)
+    if (!websiteValidation.ok) {
+      return NextResponse.json({
+        error: websiteValidation.reason === 'quality' ? 'The website did not pass the required safety and accessibility checks.' : 'A valid HTML document is required (maximum 600 KB)',
+        qualityWarnings: websiteValidation.warnings,
+      }, { status: 400 })
+    }
+    const safeHtml = websiteValidation.html
 
     if (!CF_ACCOUNT || !CF_TOKEN) {
       return NextResponse.json({ error: 'Cloudflare credentials not configured' }, { status: 500 })
@@ -124,7 +133,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 3 — Deploy the HTML
-    const deploy = await deployDirect(slug, html)
+    const deploy = await deployDirect(slug, safeHtml)
     if (!deploy.ok) {
       return NextResponse.json({ error: deploy.error }, { status: 502 })
     }
