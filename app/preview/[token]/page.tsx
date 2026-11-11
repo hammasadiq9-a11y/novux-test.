@@ -16,13 +16,18 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
 
   const { data: project } = await supabase
     .from('projects')
-    .select('name, html, preview_expires_at')
-    .eq('preview_token', token)
-    .single()
+    .select('name, content')
+    .eq('content->>preview_token', token)
+    .maybeSingle()
 
-  if (!project) notFound()
+  const content = project?.content && typeof project.content === 'object' && !Array.isArray(project.content)
+    ? project.content as Record<string, unknown>
+    : null
+  const html = typeof content?.html === 'string' ? content.html : ''
+  const expiresAt = typeof content?.preview_expires_at === 'string' ? content.preview_expires_at : null
+  if (!project || !html) notFound()
 
-  if (project.preview_expires_at && new Date(project.preview_expires_at) < new Date()) {
+  if (expiresAt && new Date(expiresAt) < new Date()) {
     return (
       <div style={{ minHeight: '100vh', backgroundColor: '#0B0D14', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', textAlign: 'center', padding: '2rem' }}>
         <p style={{ fontSize: '2rem', marginBottom: '1rem' }}>⏳</p>
@@ -54,7 +59,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
       {/* Render generated HTML in an isolated sandbox so site scripts cannot access the Novux page. */}
       <iframe
         title={project.name || 'Website preview'}
-        srcDoc={project.html ?? ''}
+        srcDoc={html}
         sandbox="allow-scripts allow-forms"
         referrerPolicy="no-referrer"
         className="preview-frame"
