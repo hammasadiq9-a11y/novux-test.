@@ -21,12 +21,20 @@ export async function POST(req: NextRequest) {
   }
 
   const { name, template, html, state, city, offering, targetCustomer, goal, brandFeel, colorPalette, typography, referenceUrl } = body
-  const optionalTextFields: Array<[unknown, number]> = [[template, 80], [city, 120], [offering, 1000], [targetCustomer, 500], [goal, 200], [brandFeel, 200], [referenceUrl, 2000]]
+  const optionalTextFields: Array<[unknown, number]> = [
+    [template, 80],
+    [city, 120],
+    [offering, 1000],
+    [targetCustomer, 500],
+    [goal, 200],
+    [brandFeel, 200],
+    [colorPalette, 120],
+    [typography, 120],
+    [referenceUrl, 2000],
+  ]
   if (optionalTextFields.some(([value, max]) => value != null && (typeof value !== 'string' || value.length > max))) {
     return NextResponse.json({ error: 'One or more project fields are invalid' }, { status: 400 })
   }
-  if (colorPalette != null && (typeof colorPalette !== 'object' || Array.isArray(colorPalette))) return NextResponse.json({ error: 'Project colour palette is invalid' }, { status: 400 })
-  if (typography != null && (typeof typography !== 'object' || Array.isArray(typography))) return NextResponse.json({ error: 'Project typography is invalid' }, { status: 400 })
   if (state != null && (typeof state !== 'object' || Array.isArray(state) || JSON.stringify(state).length > 50_000)) return NextResponse.json({ error: 'Project state is invalid or too large' }, { status: 400 })
 
   const preview_token = randomBytes(24).toString('hex')
@@ -36,8 +44,8 @@ export async function POST(req: NextRequest) {
     offering: typeof offering === 'string' ? offering.slice(0, 1000) : '',
     targetCustomer: typeof targetCustomer === 'string' ? targetCustomer.slice(0, 500) : '',
     goal: typeof goal === 'string' ? goal.slice(0, 200) : '',
-    colorPalette: colorPalette ?? null,
-    typography: typography ?? null,
+    colorPalette: typeof colorPalette === 'string' ? colorPalette.slice(0, 120) : null,
+    typography: typeof typography === 'string' ? typography.slice(0, 120) : null,
     referenceUrl: typeof referenceUrl === 'string' ? referenceUrl.slice(0, 2000) : '',
     preview_token,
   }
