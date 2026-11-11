@@ -1,0 +1,59 @@
+name: Repair vulnerable dependency lockfile
+
+on:
+  push:
+    branches: [feature/complete-visual-redesign]
+    paths:
+      - package.json
+      - package-lock.json
+      - .github/workflows/dependency-repair.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-repair-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the audited branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/complete-visual-redesign
+          token: \${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Apply non-breaking security updates
+        run: npm audit fix
+      - name: Verify high-severity advisories are resolved
+        run: npm audit --audit-level=high
+      - name: Reinstall from the updated lockfile
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Run ESLint
+        run: npm run lint
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Build production app
+        run: npm run build
+      - name: Commit updated dependency lockfile
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "No dependency changes were required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "Fix high-severity dependency advisories [skip ci]"
+          git push origin HEAD:feature/complete-visual-redesign
