@@ -20,6 +20,16 @@ jobs:
   repair:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "ci-placeholder-anon-key"
+      SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
+      ADMIN_USER_ID: "00000000-0000-4000-8000-000000000000"
+      GEMINI_API_KEY: "ci-placeholder-gemini-key"
+      CLOUDFLARE_ACCOUNT_ID: "ci-placeholder-account"
+      CLOUDFLARE_API_TOKEN: "ci-placeholder-cloudflare-token"
+      GOOGLE_PLACES_API_KEY: "ci-placeholder-places-key"
     steps:
       - name: Check out the audited branch
         uses: actions/checkout@v4
