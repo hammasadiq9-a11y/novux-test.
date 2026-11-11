@@ -11,6 +11,20 @@ import {
 const MAX_BODY_BYTES = 40_000
 const MAX_REVIEWS = 10
 const MAX_GENERATED_HTML = 600_000
+const MAX_GEMINI_ATTEMPTS = 3
+const RETRYABLE_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504])
+
+function getGeminiRetryDelay(response: Response, attempt: number) {
+  const retryAfter = response.headers.get('retry-after')
+  if (retryAfter) {
+    const seconds = Number(retryAfter)
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1_000, 10_000)
+    const retryAt = Date.parse(retryAfter)
+    if (Number.isFinite(retryAt)) return Math.min(Math.max(retryAt - Date.now(), 0), 10_000)
+  }
+
+  return Math.min(1_000 * 2 ** (attempt - 1), 8_000)
+}
 
 export async function POST(req: NextRequest) {
   const parsedBody = await readJsonBody(req, MAX_BODY_BYTES)
@@ -216,27 +230,48 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
   }
 
   try {
-    const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        signal: AbortSignal.timeout(60_000),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: { maxOutputTokens: 16000, temperature: 0.85 },
-        }),
-      }
-    )
+    let response: Response | null = null
 
-    if (!response.ok) {
-      console.error('Gemini generation error:', response.status, await response.text())
+    for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt++) {
+      response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          signal: AbortSignal.timeout(60_000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: { maxOutputTokens: 16000, temperature: 0.85 },
+          }),
+        }
+      )
+
+      if (response.ok) break
+
+      if (!RETRYABLE_GEMINI_STATUSES.has(response.status) || attempt === MAX_GEMINI_ATTEMPTS) {
+        break
+      }
+
+      const delay = getGeminiRetryDelay(response, attempt)
+      console.warn(
+        `Gemini returned HTTP ${response.status}. Retrying attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS} in ${delay}ms.`
+      )
+      await response.body?.cancel()
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+
+    if (!response?.ok) {
+      const status = response?.status ?? 502
+      const errorBody = response ? await response.text() : 'No response received from Gemini'
+      console.error('Gemini generation error after retries:', status, errorBody)
       await releaseReservation()
-      return NextResponse.json({ error: 'Generation failed' }, { status: 502 })
+      return NextResponse.json({
+        error: 'The AI service is temporarily unavailable. Please try again shortly.',
+      }, { status: 502 })
     }
 
     const data = await response.json()
