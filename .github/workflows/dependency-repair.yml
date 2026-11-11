@@ -1,4 +1,5 @@
 name: Repair vulnerable dependency lockfile
+# Re-run after the consolidated code and regression-test pass.
 
 on:
   push:
