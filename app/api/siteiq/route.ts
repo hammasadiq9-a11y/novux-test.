@@ -36,6 +36,10 @@ function check(id: string, label: string, points: number, passed: boolean, warnC
   }
 }
 
+function advisoryCheck(id: string, label: string, present: boolean, found: string, missing: string): Check {
+  return { id, label, status: present ? 'pass' : 'warn', detail: present ? found : missing, points: 0, earned: 0 }
+}
+
 function score(checks: Check[]): number {
   const total  = checks.reduce((a, c) => a + c.points, 0)
   const earned = checks.reduce((a, c) => a + c.earned, 0)
@@ -46,13 +50,17 @@ function score(checks: Check[]): number {
 function parseHTML(html: string) {
   // Meta tags
   const metaTitle       = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? ''
-  const metaDesc        = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1]?.trim() ?? ''
-  const metaOgTitle     = /<meta[^>]+property=["']og:title["']/i.test(html)
+  const metaDescriptionTag = html.match(/<meta\b(?=[^>]*\bname=["']description["'])[^>]*>/i)?.[0] ?? ''
+  const metaDesc        = metaDescriptionTag.match(/\bcontent=["']([^"']+)["']/i)?.[1]?.trim() ?? ''
+    const metaOgTitle     = /<meta[^>]+property=["']og:title["']/i.test(html)
   const metaOgDesc      = /<meta[^>]+property=["']og:description["']/i.test(html)
   const metaOgImage     = /<meta[^>]+property=["']og:image["']/i.test(html)
   const metaTwitterCard = /<meta[^>]+name=["']twitter:card["']/i.test(html)
-  const metaViewport    = /<meta[^>]+name=["']viewport["']/i.test(html)
-  const metaThemeColor  = /<meta[^>]+name=["']theme-color["']/i.test(html)
+  const metaViewportTag = html.match(/<meta\b(?=[^>]*\bname=["']viewport["'])[^>]*>/i)?.[0] ?? ''
+  const metaViewport    = Boolean(metaViewportTag)
+  const viewportContent = metaViewportTag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? ''
+  const viewportAllowsZoom = metaViewport && !/(?:user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0*)?)/i.test(viewportContent)
+    const metaThemeColor  = /<meta[^>]+name=["']theme-color["']/i.test(html)
   const responsiveRules = /@media\s*\(|\bflex-wrap\s*:\s*wrap\b|grid-template-columns\s*:/i.test(html)
   const canonical       = /<link[^>]+rel=["']canonical["']/i.test(html)
   const schemaLD        = /<script[^>]+type=["']application\/ld\+json["']/i.test(html)
@@ -66,23 +74,24 @@ function parseHTML(html: string) {
   // Images
   const imgTags      = html.match(/<img[^>]+>/gi) ?? []
   const imgTotal     = imgTags.length
-  const imgWithAlt   = imgTags.filter(t => /alt=["'][^"']+["']/i.test(t)).length
+  const imgWithAlt   = imgTags.filter(t => /\balt\s*=/i.test(t)).length
   const imgMissingAlt = imgTotal - imgWithAlt
   const imgLazy      = imgTags.filter(t => /loading=["']lazy["']/i.test(t)).length
   const imgWebP      = imgTags.filter(t => /\.webp/i.test(t)).length
 
   // Links
-  const links        = html.match(/<a[^>]+>/gi) ?? []
-  const linksTotal   = links.length
-  const linksNoText  = links.filter(t => !/>([\s\S]+?)<\/a>/i.test(t)).length // rough
+  const links = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+  const linksTotal = links.length
+  const linksNoText = links.filter(match => {
+    const linkText = match[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').trim()
+    return !linkText && !/\b(?:aria-label|title)\s*=\s*(?:["'][^"']+["'])/i.test(match[1])
+  }).length
 
   // Scripts & styles
   const inlineScripts  = (html.match(/<script(?![^>]+src)[^>]*>/gi) ?? []).length
   const externalScripts= (html.match(/<script[^>]+src=["'][^"']+["']/gi) ?? []).length
   const inlineStyles   = (html.match(/style=["'][^"']+["']/gi) ?? []).length
   const styleTag       = /<style[^>]*>/i.test(html)
-  const gsapLoaded     = /gsap/i.test(html)
-  const scrollTrigger  = /ScrollTrigger/i.test(html)
 
   // Sections
   const hasNav         = /<nav[\s>]/i.test(html)
@@ -98,14 +107,22 @@ function parseHTML(html: string) {
   const ariaRoles     = (html.match(/role=["'][^"']+["']/gi) ?? []).length
   const skipLink      = /skip.to.main|skip.navigation/i.test(html)
   const langAttr      = /<html[^>]+lang=["']/i.test(html)
-  const inputLabels   = (html.match(/<label[^>]*for=/gi) ?? []).length
-  const inputs        = (html.match(/<input[^>]+>/gi) ?? []).length
+  const controls = [...html.matchAll(/<(input|textarea|select)\b([^>]*)>/gi)]
+  const controlsToLabel = controls.filter(match => !/\btype=["'](?:hidden|submit|button|reset)["']/i.test(match[2]))
+  const labelIds = new Set([...html.matchAll(/<label\b[^>]*\bfor=["']([^"']+)["']/gi)].map(match => match[1]))
+  const inputs = controlsToLabel.length
+  const inputLabels = controlsToLabel.filter(match => {
+    if (/\baria-label\s*=|\baria-labelledby\s*=/i.test(match[2])) return true
+    const id = match[2].match(/\bid=["']([^"']+)["']/i)?.[1]
+    if (id && labelIds.has(id)) return true
+    const before = html.slice(0, match.index ?? 0)
+    return before.lastIndexOf('<label') > before.lastIndexOf('</label>')
+  }).length
 
   // Performance signals
   const htmlSize      = html.length
   const hasPreload    = /<link[^>]+rel=["']preload["']/i.test(html)
   const fontDisplay   = /font-display:\s*swap/i.test(html)
-  const animCount     = (html.match(/gsap\.to|gsap\.from|gsap\.fromTo|ScrollTrigger\.create/gi) ?? []).length
 
   // Conversion signals
   const ctaButtons    = (html.match(/<button[^>]*>|<a[^>]+class=["'][^"']*btn[^"']*["']/gi) ?? []).length
@@ -118,14 +135,14 @@ function parseHTML(html: string) {
 
   return {
     metaTitle, metaDesc, metaOgTitle, metaOgDesc, metaOgImage, metaTwitterCard,
-    metaViewport, metaThemeColor, responsiveRules, canonical, schemaLD, favicon,
+    metaViewport, viewportAllowsZoom, metaThemeColor, responsiveRules, canonical, schemaLD, favicon,
     h1s, h2s, h3s,
     imgTotal, imgWithAlt, imgMissingAlt, imgLazy, imgWebP,
     linksTotal, linksNoText,
-    inlineScripts, externalScripts, inlineStyles, styleTag, gsapLoaded, scrollTrigger,
+    inlineScripts, externalScripts, inlineStyles, styleTag,
     hasNav, hasHero, hasFooter, hasTestimonials, hasCTA, hasAbout, hasServices,
     ariaLabels, ariaRoles, skipLink, langAttr, inputLabels, inputs,
-    htmlSize, hasPreload, fontDisplay, animCount,
+    htmlSize, hasPreload, fontDisplay,
     ctaButtons, hasPhone, hasEmail, hasForm, hasSocialProof, hasFAQ, hasPricing,
   }
 }
@@ -251,12 +268,12 @@ function buildPerformance(p: ReturnType<typeof parseHTML>): Category {
       '',
       'No preload hints — consider preloading critical fonts or images',
     ),
-    check('gsap', 'GSAP Animations', 10,
-      p.gsapLoaded && p.scrollTrigger,
-      p.gsapLoaded,
-      `GSAP + ScrollTrigger active · ${p.animCount} animations`,
-      'GSAP loaded but no ScrollTrigger found',
-      'No GSAP animations detected',
+    check('scripts', 'Script Weight', 10,
+      p.inlineScripts <= 2 && p.externalScripts <= 2,
+      p.inlineScripts <= 4 && p.externalScripts <= 4,
+      'A modest number of scripts detected',
+      'Several scripts detected — review whether each is necessary',
+      'Many scripts detected — reduce JavaScript where possible',
     ),
     check('inlinestyles', 'Inline Styles', 8,
       p.inlineStyles < 5,
@@ -314,11 +331,11 @@ function buildAccessibility(p: ReturnType<typeof parseHTML>): Category {
       `${p.inputs} inputs with no labels — all inputs need labels`,
     ),
     check('viewport_a11y', 'Viewport User Scale', 8,
-      p.metaViewport && !/user-scalable=no/i.test(''),
+      p.viewportAllowsZoom,
       p.metaViewport,
-      'Viewport allows user scaling',
-      'Viewport present but check user-scalable is not disabled',
-      'Missing viewport meta — zooming may be broken',
+      'Viewport permits user scaling',
+      'Viewport disables or restricts user zoom — remove user-scalable=no and restrictive maximum-scale values',
+      'Missing viewport meta — zooming may be broken',      'Missing viewport meta — zooming may be broken',
     ),
   ]
   return { id: 'accessibility', label: 'Accessibility', checks, score: score(checks) }
@@ -326,33 +343,26 @@ function buildAccessibility(p: ReturnType<typeof parseHTML>): Category {
 
 function buildDesign(p: ReturnType<typeof parseHTML>): Category {
   const checks: Check[] = [
-    check('sections', 'Required Sections', 15,
+    check('sections', 'Page Structure', 15,
       p.hasNav && p.hasHero && p.hasFooter,
       p.hasNav || p.hasHero || p.hasFooter,
-      'Nav, Hero, and Footer all present',
-      'Some key sections missing',
-      'Missing nav, hero, or footer',
+      'Navigation, main introduction and footer detected',
+      'Some major page landmarks may be missing',
+      'Add clear page landmarks and a useful introduction',
     ),
-    check('testimonials', 'Testimonials', 12,
-      p.hasTestimonials,
-      false,
-      'Testimonials section found',
-      '',
-      'No testimonials section — add social proof',
+    check('contentdepth', 'Content Depth', 12,
+      p.h2s >= 3,
+      p.h2s >= 1,
+      p.h2s + ' section headings detected',
+      'Add headings where they help visitors scan the content',
+      'Add a clear content hierarchy with useful section headings',
     ),
-    check('about', 'About Section', 10,
-      p.hasAbout,
-      false,
-      'About section found',
-      '',
-      'No about section — users want to know who you are',
-    ),
-    check('services', 'Services Section', 10,
-      p.hasServices,
-      false,
-      'Services/offerings section found',
-      '',
-      'No services section — what do you offer?',
+    check('headingstructure', 'Heading Structure', 10,
+      p.h1s === 1 && p.h2s >= 1,
+      p.h1s === 1,
+      'A clear primary heading and supporting headings are present',
+      'One primary heading found; add supporting section headings',
+      'Use one clear primary heading',
     ),
     check('themecolor', 'Theme Color', 8,
       p.metaThemeColor,
@@ -364,16 +374,16 @@ function buildDesign(p: ReturnType<typeof parseHTML>): Category {
     check('stylesheets', 'CSS in Style Tag', 8,
       p.styleTag && p.inlineStyles < 10,
       p.styleTag,
-      'All CSS in <style> tag — clean architecture',
-      'CSS in style tag but some inline styles present',
-      'Styles scattered — consolidate into <style> tag',
+      'Most CSS is grouped in a style tag',
+      'CSS is grouped in a style tag but some inline styles remain',
+      'Consider consolidating styles into a stylesheet',
     ),
     check('responsive', 'Responsive Design', 15,
       p.metaViewport && p.responsiveRules,
       p.metaViewport,
       'Viewport meta and responsive CSS detected',
       'Viewport set but responsive CSS signals are limited',
-      'No viewport meta — not responsive',
+      'Add a viewport declaration and responsive layout rules',
     ),
   ]
   return { id: 'design', label: 'Design', checks, score: score(checks) }
@@ -384,44 +394,32 @@ function buildConversion(p: ReturnType<typeof parseHTML>): Category {
     check('cta', 'Call to Action', 20,
       p.ctaButtons >= 2,
       p.ctaButtons >= 1,
-      `${p.ctaButtons} CTA buttons found — good coverage`,
-      `${p.ctaButtons} CTA found — add more throughout the page`,
-      'No CTA buttons detected',
+      p.ctaButtons + ' calls to action found',
+      'One call to action found — consider repeating it at useful decision points',
+      'Make the primary next step clear',
     ),
     check('contact', 'Contact Options', 15,
       (p.hasPhone || p.hasEmail) && (p.hasForm || p.hasPhone),
       p.hasPhone || p.hasEmail || p.hasForm,
-      `${[p.hasPhone && 'Phone', p.hasEmail && 'Email', p.hasForm && 'Form'].filter(Boolean).join(', ')} found`,
-      'At least one contact method found — add more options',
-      'No contact method found — add phone, email, or form',
+      'A contact path is available',
+      'At least one contact method found — make the next step easy to complete',
+      'Add an appropriate contact or enquiry path',
     ),
-    check('socialproof', 'Social Proof', 15,
-      p.hasSocialProof,
-      false,
-      'Testimonials/reviews/trust signals found',
-      '',
-      'No social proof — add testimonials or client logos',
-    ),
-    check('pricing', 'Pricing Transparency', 12,
-      p.hasPricing,
-      false,
-      'Pricing or price signals found',
-      '',
-      'No pricing info — consider showing rates or starting prices',
-    ),
-    check('faq', 'FAQ Section', 8,
-      p.hasFAQ,
-      false,
-      'FAQ section found — objections addressed',
-      '',
-      'No FAQ — consider adding to address common questions',
-    ),
-    check('links', 'Internal Links', 10,
+    advisoryCheck('socialproof', 'Social Proof', p.hasSocialProof,
+      'Genuine trust signals found',
+      'Optional: include genuine testimonials or proof only when available'),
+    advisoryCheck('pricing', 'Pricing Information', p.hasPricing,
+      'Pricing information found',
+      'Optional: publish pricing when it is appropriate for this business'),
+    advisoryCheck('faq', 'FAQ Section', p.hasFAQ,
+      'An FAQ section is present',
+      'Optional: add an FAQ when visitors are likely to have recurring questions'),
+    check('links', 'Navigation Links', 10,
       p.linksTotal >= 5,
       p.linksTotal >= 2,
-      `${p.linksTotal} links found — good navigation`,
-      `${p.linksTotal} links — add more internal navigation`,
-      'Very few links — add navigation and CTA links',
+      p.linksTotal + ' links found',
+      'A few links found — make important destinations easy to find',
+      'Add useful navigation and next-step links',
     ),
   ]
   return { id: 'conversion', label: 'Conversion', checks, score: score(checks) }
@@ -459,7 +457,7 @@ export async function POST(req: NextRequest) {
     if (!validateHtml(html)) {
       return NextResponse.json({ error: 'A valid HTML document is required (maximum 600 KB)' }, { status: 400 })
     }
-    if (typeof projectId !== 'string' || !projectId.trim()) {
+    if (typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
       return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
     }
 
