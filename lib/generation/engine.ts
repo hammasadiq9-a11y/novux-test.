@@ -275,7 +275,9 @@ CRAFT STANDARD
 - Use real, stable image URLs only when appropriate. Do not fabricate image IDs. Prefer tasteful CSS composition or clearly relevant remote image URLs over broken or unrelated images.
 - Keep JavaScript progressive and minimal. Do not make the site depend on GSAP, custom cursors, parallax, infinite marquees or animation for basic usability.
 - Include a reduced-motion alternative. Animation should support hierarchy, never compete with content.
-- Do not use inline event-handler attributes. Keep CSS in a style element and scripts in a script element.
+- STRICT SECURITY RULE: Never emit HTML event-handler attributes. This includes onclick, onload, onerror, onsubmit, oninput, onchange, onmouseover, onfocus, and every other attribute whose name begins with "on" followed by an event name. Do not put JavaScript in any HTML attribute.
+- Do not use inline event-handler attributes even for simple interactions. For navigation, use real links and section anchors. For disclosure, use native details/summary. For forms, use a clearly labelled non-submitting enquiry layout unless a real submission endpoint was supplied. For remaining interactions, use addEventListener inside the script element and select elements by stable ids or data attributes.
+- Keep CSS in a style element and JavaScript in a script element. Before returning, inspect the complete HTML and remove every event-handler attribute.
 - Every section should have a unique id and data-section attribute.
 - Do not include fabricated social proof, dummy statistics, fake customer quotes or fake partner logos.
 - Avoid boilerplate layouts, repeated card grids, excessive gradients, glassmorphism by default and decorative effects without purpose.
