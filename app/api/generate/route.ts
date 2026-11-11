@@ -318,7 +318,88 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
       return NextResponse.json({ error: 'The website generator returned incomplete HTML. Please try again.' }, { status: 502 })
     }
 
-    const qualityAudit = auditGeneratedHtml(clean)
+    let finalHtml = clean
+    let qualityAudit = auditGeneratedHtml(finalHtml)
+
+    // Allow one focused correction when Gemini ignores the no-inline-handlers rule.
+    // Do not feed the rejected HTML back as instructions.
+    if (!qualityAudit.checks.noInlineEventHandlers) {
+      console.warn('Generated website included inline event handlers. Requesting one corrected version.')
+      const correctionPrompt = `${userPrompt}\n\nSECURITY CORRECTION REQUIRED: Your previous response included forbidden inline event-handler attributes. Generate a completely new, complete HTML document for the same brief. Do not include any attribute beginning with "on" followed by an event name (for example onclick, onload, onerror, onsubmit, onchange). Use addEventListener in the script element or native HTML controls instead. Return only the corrected HTML document.`
+      let correctionResponse: Response | null = null
+      let correctionFetchError: unknown = null
+
+      for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt++) {
+        try {
+          correctionResponse = await fetch(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              signal: AbortSignal.timeout(60_000),
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
+                contents: [{ role: 'user', parts: [{ text: correctionPrompt }] }],
+                generationConfig: { maxOutputTokens: 16000, temperature: 0.65 },
+              }),
+            }
+          )
+          correctionFetchError = null
+        } catch (err) {
+          correctionResponse = null
+          correctionFetchError = err
+          const errorName = err instanceof Error ? err.name : ''
+          const retryable = err instanceof TypeError || errorName === 'TimeoutError' || errorName === 'AbortError'
+          if (!retryable || attempt === MAX_GEMINI_ATTEMPTS) break
+          await new Promise((resolve) => setTimeout(resolve, Math.min(1_000 * 2 ** (attempt - 1), 8_000)))
+          continue
+        }
+
+        if (correctionResponse.ok) break
+        if (!RETRYABLE_GEMINI_STATUSES.has(correctionResponse.status) || attempt === MAX_GEMINI_ATTEMPTS) break
+        const delay = getGeminiRetryDelay(correctionResponse, attempt)
+        try {
+          await correctionResponse.body?.cancel()
+        } catch (cancelError) {
+          console.warn('Could not cancel failed Gemini correction response body:', cancelError)
+        }
+        await new Promise((resolve) => setTimeout(resolve, delay))
+      }
+
+      if (!correctionResponse?.ok) {
+        if (correctionFetchError) console.error('Gemini correction request failed after retries:', correctionFetchError)
+        else if (correctionResponse) console.error('Gemini correction request failed:', correctionResponse.status, await correctionResponse.text())
+        await releaseReservation()
+        return NextResponse.json({ error: 'The generated website failed a security check and could not be corrected. Please try again.' }, { status: 502 })
+      }
+
+      const correctionData = await correctionResponse.json()
+      const correctionCandidate = correctionData.candidates?.[0]
+      const correctionHtml = correctionCandidate?.content?.parts
+        ?.map((part: { text?: string }) => part.text ?? '')
+        .join('') ?? ''
+      finalHtml = correctionHtml
+        .replace(new RegExp('^\\x60{3}html\\n?'), '')
+        .replace(new RegExp('\\n?\\x60{3}
+  } catch (err) {
+    await releaseReservation()
+    console.error('Generation route error:', err)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}
+), '')
+        .trim()
+
+      if (!validateHtml(finalHtml, MAX_GENERATED_HTML)) {
+        await releaseReservation()
+        return NextResponse.json({ error: 'The corrected website was incomplete. Please try generating again.' }, { status: 502 })
+      }
+      qualityAudit = auditGeneratedHtml(finalHtml)
+    }
+
     if (qualityAudit.score < 55 || hasCriticalGenerationSafetyFailures(qualityAudit)) {
       console.warn('Generated website failed structural quality gate:', qualityAudit.warnings)
       await releaseReservation()
@@ -330,7 +411,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
 
     reservationHeld = false
     return NextResponse.json({
-      html: clean,
+      html: finalHtml,
       state,
       quality: {
         structuralScore: qualityAudit.score,
