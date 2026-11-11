@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminClient, requireUser, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
+import { getAdminClient, requireUser, validateHtml, validateText, rateLimitAsync, readJsonBody } from '@/lib/server-auth'
 import { validateGeneratedWebsite } from '@/lib/generation/validation'
 
 const MAX_HTML = 600_000
@@ -120,10 +120,12 @@ RULES:
         continue
       }
 
+      if (!response) break
       if (response.ok) break
       if (!RETRYABLE_REVISION_STATUSES.has(response.status) || attempt === MAX_REVISION_ATTEMPTS) break
 
-      const retryAfter = Number(response.headers.get('retry-after'))
+      const retryAfterHeader = response.headers.get('retry-after')
+      const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : Number.NaN
       const delay = Number.isFinite(retryAfter) && retryAfter >= 0
         ? Math.min(retryAfter * 1_000, 5_000)
         : Math.min(1_000 * attempt, 2_000)

@@ -65,11 +65,7 @@ function Btn({ children, onClick, variant = 'accent', size = 'sm', disabled = fa
   )
 }
 
-const shimmer: React.CSSProperties = {
-  background: 'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.03) 75%)',
-  backgroundSize: '600px 100%',
-  animation: 'shimmer 1.6s ease infinite',
-}
+
 
 interface User {
   id:         string
@@ -155,13 +151,7 @@ function SiteRow({ project, onDelete, busy = false }: { project: Project; onDele
 }
 
 // ─── Table header ─────────────────────────────────────────────────────────────
-function TableHead({ cols }: { cols: string[] }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: cols.map(() => '1fr').join(' '), gap: '1rem', padding: '0.625rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
-      {cols.map(c => <Label key={c}>{c.toUpperCase()}</Label>)}
-    </div>
-  )
-}
+
 
 // ─── Loading spinner ──────────────────────────────────────────────────────────
 const Spinner = () => (
