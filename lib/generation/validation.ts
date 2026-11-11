@@ -1,4 +1,4 @@
-import { auditGeneratedHtml, hasCriticalGenerationSafetyFailures, type HtmlQualityAudit } from './engine'
+import { auditGeneratedHtml, hasCriticalGenerationSafetyFailures, type HtmlQualityAudit } from './engine.ts'
 
 export type GeneratedWebsiteValidation =
   | { ok: true; html: string; audit: HtmlQualityAudit }

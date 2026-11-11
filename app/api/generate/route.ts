@@ -12,6 +12,7 @@ const MAX_BODY_BYTES = 40_000
 const MAX_REVIEWS = 10
 const MAX_GENERATED_HTML = 600_000
 const MAX_GEMINI_ATTEMPTS = 3
+const MAX_GEMINI_TOTAL_DURATION_MS = 150_000
 const RETRYABLE_GEMINI_STATUSES = new Set([429, 500, 502, 503, 504])
 
 function getGeminiRetryDelay(response: Response, attempt: number) {
@@ -229,11 +230,14 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
     if (error) console.error('Could not release failed generation reservation:', error)
   }
 
+  const generationDeadline = Date.now() + MAX_GEMINI_TOTAL_DURATION_MS
+
   try {
     let response: Response | null = null
     let lastFetchError: unknown = null
 
     for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt++) {
+        if (Date.now() >= generationDeadline) break
       try {
         response = await fetch(
           'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
@@ -243,7 +247,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
               'Content-Type': 'application/json',
               'x-goog-api-key': apiKey,
             },
-            signal: AbortSignal.timeout(60_000),
+            signal: AbortSignal.timeout(Math.max(1, Math.min(60_000, generationDeadline - Date.now()))),
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
               contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -264,6 +268,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
         }
 
         const delay = Math.min(1_000 * 2 ** (attempt - 1), 8_000)
+        if (Date.now() + delay >= generationDeadline) break
         console.warn(
           `Gemini request failed with ${errorName || 'a network error'}. Retrying attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS} in ${delay}ms.`
         )
@@ -278,6 +283,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
       }
 
       const delay = getGeminiRetryDelay(response, attempt)
+      if (Date.now() + delay >= generationDeadline) break
       console.warn(
         `Gemini returned HTTP ${response.status}. Retrying attempt ${attempt + 1}/${MAX_GEMINI_ATTEMPTS} in ${delay}ms.`
       )
@@ -330,6 +336,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
       let correctionFetchError: unknown = null
 
       for (let attempt = 1; attempt <= MAX_GEMINI_ATTEMPTS; attempt++) {
+        if (Date.now() >= generationDeadline) break
         try {
           correctionResponse = await fetch(
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
@@ -339,7 +346,7 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
                 'Content-Type': 'application/json',
                 'x-goog-api-key': apiKey,
               },
-              signal: AbortSignal.timeout(60_000),
+              signal: AbortSignal.timeout(Math.max(1, Math.min(60_000, generationDeadline - Date.now()))),
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
                 contents: [{ role: 'user', parts: [{ text: correctionPrompt }] }],
@@ -354,13 +361,16 @@ Build a complete website for ${brief.businessName}. Prioritise the primary actio
           const errorName = err instanceof Error ? err.name : ''
           const retryable = err instanceof TypeError || errorName === 'TimeoutError' || errorName === 'AbortError'
           if (!retryable || attempt === MAX_GEMINI_ATTEMPTS) break
-          await new Promise((resolve) => setTimeout(resolve, Math.min(1_000 * 2 ** (attempt - 1), 8_000)))
+          const delay = Math.min(1_000 * 2 ** (attempt - 1), 8_000)
+          if (Date.now() + delay >= generationDeadline) break
+          await new Promise((resolve) => setTimeout(resolve, delay))
           continue
         }
 
         if (correctionResponse.ok) break
         if (!RETRYABLE_GEMINI_STATUSES.has(correctionResponse.status) || attempt === MAX_GEMINI_ATTEMPTS) break
         const delay = getGeminiRetryDelay(correctionResponse, attempt)
+        if (Date.now() + delay >= generationDeadline) break
         try {
           await correctionResponse.body?.cancel()
         } catch (cancelError) {

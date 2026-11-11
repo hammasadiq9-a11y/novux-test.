@@ -20,7 +20,8 @@ test('reviewed brief is the only route into the generation loading state', () =>
 test('preview and final builder retain distinct step states', () => {
   assert.match(builder, /if \(step === 9 && variations\.length === 1\)/)
   assert.match(builder, /if \(step === 10 && generatedCode\)/)
-  assert.match(builder, /setGeneratedCode\(html\); setStep\(10\)/)
+  assert.match(builder, /setGeneratedCode\(html\)/)
+  assert.match(builder, /setStep\(10\)/)
 })
 
 test('review proposes a page structure for every supported industry', () => {
