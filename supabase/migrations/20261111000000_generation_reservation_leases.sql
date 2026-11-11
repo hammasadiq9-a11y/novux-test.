@@ -42,7 +42,8 @@ begin
   if not found or v_plan not in ('free', 'pro', 'agency') then return null; end if;
 
   delete from public.generation_reservations
-   where expires_at <= now() and status = 'reserved';
+   where (status in ('completed', 'released') and created_at < now() - interval '30 days')
+      or (status = 'reserved' and expires_at < now() - interval '1 day');
 
   select count(*)::integer into v_active
     from public.generation_reservations
