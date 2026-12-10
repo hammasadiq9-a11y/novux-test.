@@ -57,10 +57,6 @@ export async function POST(req: NextRequest) {
   if (!await rateLimit(`generate:${user.id}`, 6, 60_000)) {
     return NextResponse.json({ error: 'Too many generation requests. Please wait a minute.' }, { status: 429 })
   }
-  const dailyGenerationLimit = profile.plan === 'agency' ? 60 : profile.plan === 'pro' ? 30 : 3
-  if (profile.plan !== 'free' && !await rateLimit(`generate-daily:${user.id}`, dailyGenerationLimit, 24 * 60 * 60 * 1000)) {
-    return NextResponse.json({ error: `Your plan allows ${dailyGenerationLimit} website briefs per day. Try again tomorrow.` }, { status: 429 })
-  }
 
   const batchId = typeof body.batchId === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.batchId)
@@ -76,12 +72,15 @@ export async function POST(req: NextRequest) {
   }
 
   if (!reservation.allowed) {
-    const status = reservation.reason === 'limit_reached' ? 403 : reservation.reason === 'banned' ? 403 : 404
+    const status = reservation.reason === 'daily_limit' ? 429 : reservation.reason === 'limit_reached' || reservation.reason === 'banned' ? 403 : 404
+    const dailyLimit = profile.plan === 'agency' ? 60 : 30
     return NextResponse.json({
-      error: reservation.reason === 'limit_reached' ? 'limit_reached' : 'generation_not_allowed',
+      error: reservation.reason === 'limit_reached' ? 'limit_reached' : reservation.reason === 'daily_limit' ? 'daily_limit' : 'generation_not_allowed',
       message: reservation.reason === 'limit_reached'
         ? 'You have used all 3 free website briefs. Upgrade your plan to continue.'
-        : 'This account is not allowed to generate websites.',
+        : reservation.reason === 'daily_limit'
+          ? `Your plan allows ${dailyLimit} website briefs per day. Try again tomorrow.`
+          : 'This account is not allowed to generate websites.',
     }, { status })
   }
 
