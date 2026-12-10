@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!subscription?.subscription_code) return NextResponse.json({ error: 'No active subscription was found.' }, { status: 404 })
 
   try {
-    const response = await fetch(`https://api.paystack.co/subscription/${encodeURIComponent(subscription.subscription_code)}/manage/link`, {
+    const response = await fetch(`https://api.paystack.co/subscription/${encodeURIComponent(subscription.subscription_code)}/manage/link/`, {
       headers: { Authorization: `Bearer ${secret}` },
       cache: 'no-store',
     })
