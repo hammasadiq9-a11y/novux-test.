@@ -6,7 +6,7 @@ import IntelligenceClient from './intelligence-client'
 import { supabase } from '@/lib/supabase'
 
 type Page = { id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }
-type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> } }
+type Submission = { id: string; submission_type: string; payload: Record<string, string>; source_path: string; created_at: string }\ntype ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> }; submissions: Submission[] }
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
@@ -14,7 +14,7 @@ function escapeHtml(value: string) {
 
 export default function StudioClient({ projectId }: { projectId: string }) {
   const [projectName, setProjectName] = useState('Your website')
-  const [pages, setPages] = useState<Page[]>([])
+  const [pages, setPages] = useState<Page[]>([])\n  const [submissions, setSubmissions] = useState<Submission[]>([])
   const [activeId, setActiveId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -107,6 +107,19 @@ export default function StudioClient({ projectId }: { projectId: string }) {
             : <textarea aria-label="Page HTML source" value={activePage.html} onChange={event => updatePage({ html: event.target.value })} spellCheck={false} className="min-h-[75vh] w-full resize-y rounded-xl border border-white/10 bg-[#111114] p-4 font-mono text-xs leading-6 text-white/90 outline-none focus:border-lime-300/60" />}
         </> : <p className="text-white/50">This project has no pages yet.</p>}
         <IntelligenceClient projectId={projectId} />
+        <section className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="font-semibold">Form submissions</h2><p className="mt-1 text-sm text-white/45">Contact, booking and quote requests received from your published website.</p></div>
+            <span className="text-xs text-white/40">{submissions.length} latest</span>
+          </div>
+          {submissions.length ? <div className="mt-4 space-y-3">
+            {submissions.map(item => <article key={item.id} className="rounded-lg border border-white/10 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs uppercase tracking-wide text-lime-200">{item.submission_type}</span><time className="text-xs text-white/40">{new Date(item.created_at).toLocaleString()}</time></div>
+              <p className="mt-1 text-xs text-white/40">{item.source_path}</p>
+              <dl className="mt-3 grid gap-2 sm:grid-cols-2">{Object.entries(item.payload ?? {}).filter(([key]) => key !== 'website').map(([key, value]) => <div key={key}><dt className="text-xs text-white/40">{key}</dt><dd className="break-words text-sm text-white/85">{value}</dd></div>)}</dl>
+            </article>)}
+          </div> : <p className="mt-4 text-sm text-white/45">No submissions yet. New requests from your published forms will appear here.</p>}
+        </section>
       </section>
     </div>
   </main>
