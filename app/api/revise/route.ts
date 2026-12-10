@@ -17,6 +17,11 @@ export async function POST(req: NextRequest) {
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
   if (!await rateLimit(`revise:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
 
+  const contentLength = Number(req.headers.get('content-length') ?? 0)
+  if (contentLength > 720_000) {
+    return NextResponse.json({ error: 'Revision request is too large' }, { status: 413 })
+  }
+
   const body = await req.json().catch(() => null)
   const currentCode = body?.currentCode
   const revisionRequest = body?.revisionRequest
@@ -32,13 +37,6 @@ RULES:
 - Apply only the requested changes and preserve unrelated design.
 - Keep the document self-contained and functional.
 - Do not add scripts that exfiltrate data, access cookies/localStorage, or make requests to unrelated domains.`
-
-  const messages = [{ role: 'user', content: `Current HTML:\n\n${currentCode}\n\nRevision request:\n${revisionRequest}` }]
-  for (const item of history) {
-    if (item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string') {
-      messages.push({ role: item.role, content: item.content.slice(0, 8000) })
-    }
-  }
 
   try {
     const apiKey = process.env.GEMINI_API_KEY
@@ -72,7 +70,7 @@ RULES:
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
-          generationConfig: { maxOutputTokens: 16000, temperature: 0.5 },
+          generationConfig: { maxOutputTokens: 32768, temperature: 0.5, thinkingConfig: { thinkingBudget: 1024 } },
         }),
       }
     )
@@ -83,10 +81,25 @@ RULES:
     }
 
     const data = await response.json()
-    const raw = data.candidates?.[0]?.content?.parts
+    const candidate = data.candidates?.[0]
+    if (candidate?.finishReason !== 'STOP') {
+      console.error('Gemini revision did not finish:', candidate?.finishReason ?? 'missing finish reason')
+      return NextResponse.json({ error: 'Revision was incomplete. Please try again.' }, { status: 502 })
+    }
+
+    const raw = candidate?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
-    const updatedCode = raw.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
+    const updatedCode = raw.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}
+      return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
+    }
+
+    return NextResponse.json({ updatedCode })
+  } catch (err) {
+    console.error('Revise route error:', err)
+    return NextResponse.json({ error: 'Revision failed' }, { status: 500 })
+  }
+}), '').trim()
     if (!validateHtml(updatedCode, MAX_HTML)) {
       return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
     }
