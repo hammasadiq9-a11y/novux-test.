@@ -23,13 +23,30 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null)
-  const currentCode = body?.currentCode
+  const projectId = body?.projectId
   const revisionRequest = body?.revisionRequest
   const history = Array.isArray(body?.history) ? body.history.slice(-8) : []
 
-  if (!validateHtml(currentCode, MAX_HTML) || !validateText(revisionRequest, MAX_REQUEST)) {
-    return NextResponse.json({ error: 'Invalid revision payload' }, { status: 400 })
+  if (typeof projectId !== 'string' || !projectId.trim() || !validateText(revisionRequest, MAX_REQUEST)) {
+    return NextResponse.json({ error: 'A project ID and valid revision request are required' }, { status: 400 })
   }
+
+  const { data: ownedProject, error: ownershipError } = await getAdminClient()
+    .from('projects')
+    .select('html')
+    .eq('id', projectId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (ownershipError) {
+    console.error('Revision project lookup failed:', ownershipError)
+    return NextResponse.json({ error: 'Could not verify project ownership' }, { status: 500 })
+  }
+  if (!ownedProject || !validateHtml(ownedProject.html, MAX_HTML)) {
+    return NextResponse.json({ error: 'Project not found or saved HTML is invalid' }, { status: 404 })
+  }
+
+  const currentCode = ownedProject.html
 
   const systemPrompt = `You are a senior frontend developer and UI/UX designer. Apply the requested change to the supplied complete HTML website.
 RULES:
