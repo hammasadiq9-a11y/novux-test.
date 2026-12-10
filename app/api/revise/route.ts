@@ -4,34 +4,53 @@ import { getAdminClient, requireUser, validateHtml, validateText, rateLimit } fr
 const MAX_HTML = 600_000
 const MAX_REQUEST = 2_000
 
-export async function POST(req: NextRequest) {
-  const user = await requireUser(req)
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const { data: profile, error: profileError } = await getAdminClient()
-    .from('profiles')
-    .select('plan')
-    .eq('id', user.id)
-    .maybeSingle()
-  if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
-  if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
-  if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
-  if (!await rateLimit(`revise:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
+type RevisionMessage = {
+  role: 'user' | 'assistant'
+  content: string
+}
 
+export async function POST(req: NextRequest) {
   const contentLength = Number(req.headers.get('content-length') ?? 0)
   if (contentLength > 720_000) {
     return NextResponse.json({ error: 'Revision request is too large' }, { status: 413 })
   }
 
+  const user = await requireUser(req)
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const sb = getAdminClient()
+  const { data: profile, error: profileError } = await sb
+    .from('profiles')
+    .select('plan')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
+  if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
+  if (profile.plan === 'banned') {
+    return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
+  }
+  if (!await rateLimit(`revise:${user.id}`, 10, 60_000)) {
+    return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
+  }
+
   const body = await req.json().catch(() => null)
   const projectId = body?.projectId
   const revisionRequest = body?.revisionRequest
-  const history = Array.isArray(body?.history) ? body.history.slice(-8) : []
+  const history: RevisionMessage[] = Array.isArray(body?.history)
+    ? body.history.slice(-8).filter((item: unknown): item is RevisionMessage =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        ((item as RevisionMessage).role === 'user' || (item as RevisionMessage).role === 'assistant') &&
+        typeof (item as RevisionMessage).content === 'string'
+      ).map((item: RevisionMessage) => ({ role: item.role, content: item.content.slice(0, 8_000) }))
+    : []
 
   if (typeof projectId !== 'string' || !projectId.trim() || !validateText(revisionRequest, MAX_REQUEST)) {
     return NextResponse.json({ error: 'A project ID and valid revision request are required' }, { status: 400 })
   }
 
-  const { data: ownedProject, error: ownershipError } = await getAdminClient()
+  const { data: ownedProject, error: ownershipError } = await sb
     .from('projects')
     .select('html')
     .eq('id', projectId)
@@ -45,8 +64,6 @@ export async function POST(req: NextRequest) {
   if (!ownedProject || !validateHtml(ownedProject.html, MAX_HTML)) {
     return NextResponse.json({ error: 'Project not found or saved HTML is invalid' }, { status: 404 })
   }
-
-  const currentCode = ownedProject.html
 
   const systemPrompt = `You are a senior frontend developer and UI/UX designer. Apply the requested change to the supplied complete HTML website.
 RULES:
@@ -62,19 +79,15 @@ RULES:
       return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
     }
 
-    const contents = history
-      .filter((item: { role?: string; content?: unknown }) =>
-        (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string'
-      )
-      .map((item: { role: string; content: string }) => ({
-        role: item.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: item.content.slice(0, 8000) }],
-      }))
+    const contents = history.map(item => ({
+      role: item.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: item.content }],
+    }))
 
     contents.push({
       role: 'user',
-      parts: [{ text: `Current HTML:\n\n${currentCode}\n\nRevision request:\n${revisionRequest}` }],
-    } as (typeof contents)[number])
+      parts: [{ text: `Current HTML:\n\n${ownedProject.html}\n\nRevision request:\n${revisionRequest}` }],
+    })
 
     const response = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
@@ -87,7 +100,11 @@ RULES:
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
-          generationConfig: { maxOutputTokens: 32768, temperature: 0.5, thinkingConfig: { thinkingBudget: 1024 } },
+          generationConfig: {
+            maxOutputTokens: 32768,
+            temperature: 0.5,
+            thinkingConfig: { thinkingBudget: 1024 },
+          },
         }),
       }
     )
@@ -107,18 +124,10 @@ RULES:
     const raw = candidate?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
-    const updatedCode = raw.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}
-      return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
-    }
+    const updatedCode = raw.replace(/^\x60{3}(?:html)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim()
 
-    return NextResponse.json({ updatedCode })
-  } catch (err) {
-    console.error('Revise route error:', err)
-    return NextResponse.json({ error: 'Revision failed' }, { status: 500 })
-  }
-}), '').trim()
     if (!validateHtml(updatedCode, MAX_HTML)) {
-      return NextResponse.json({ error: 'Revision returned invalid HTML' }, { status: 502 })
+      return NextResponse.json({ error: 'Revision returned incomplete or invalid HTML' }, { status: 502 })
     }
 
     return NextResponse.json({ updatedCode })
