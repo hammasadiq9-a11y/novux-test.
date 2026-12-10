@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to revise websites.' }, { status: 403 })
-  if (!rateLimit(`revise:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
+  if (!await rateLimit(`revise:${user.id}`, 10, 60_000)) return NextResponse.json({ error: 'Too many revision requests' }, { status: 429 })
 
   const body = await req.json().catch(() => null)
   const currentCode = body?.currentCode
