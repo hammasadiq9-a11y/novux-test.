@@ -60,24 +60,39 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const contentLength = Number(req.headers.get('content-length') ?? 0)
-  if (contentLength > 620_000) return NextResponse.json({ error: 'Project payload is too large' }, { status: 413 })
+  if (contentLength > 18_500_000) return NextResponse.json({ error: 'Project payload is too large' }, { status: 413 })
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => null)
-  if (
-    !body ||
-    typeof body !== 'object' ||
-    typeof body.projectId !== 'string' ||
-    !body.projectId.trim() ||
-    !validateHtml(body.html)
-  ) {
+  if (!body || typeof body.projectId !== 'string' || !body.projectId.trim() || !validateHtml(body.html)) {
     return NextResponse.json({ error: 'A valid projectId and complete HTML are required' }, { status: 400 })
+  }
+
+  const { data: project, error: lookupError } = await supabase
+    .from('projects')
+    .select('id, pages')
+    .eq('id', body.projectId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+  if (lookupError) return NextResponse.json({ error: 'Could not load project before saving' }, { status: 500 })
+  if (!project) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+
+  const updates: Record<string, unknown> = {
+    html: body.html,
+    preview_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+  if (Array.isArray(project.pages) && project.pages.length) {
+    const pages = project.pages.map((page: { path?: string; html?: string }) =>
+      page.path === '/' ? { ...page, html: body.html } : page
+    )
+    updates.pages = pages
   }
 
   const { data, error } = await supabase
     .from('projects')
-    .update({ html: body.html, preview_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() })
+    .update(updates)
     .eq('id', body.projectId)
     .eq('user_id', user.id)
     .select('id')
@@ -87,8 +102,6 @@ export async function PATCH(req: NextRequest) {
     console.error('Project update failed:', error)
     return NextResponse.json({ error: 'Failed to update project' }, { status: 500 })
   }
-
   if (!data) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
-
   return NextResponse.json({ ok: true })
 }
