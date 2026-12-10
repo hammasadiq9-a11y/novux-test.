@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Billing is not configured yet. Please contact Novux support.' }, { status: 503 })
   }
 
-  const reference = `novux_${randomUUID().replace(/-/g, '')}`
+  const reference = `novux-${randomUUID().replace(/-/g, '')}`
   const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL
   if (!configuredSiteUrl || !configuredSiteUrl.startsWith('https://')) {
     return NextResponse.json({ error: 'The public site URL is not configured for secure checkout.' }, { status: 503 })
