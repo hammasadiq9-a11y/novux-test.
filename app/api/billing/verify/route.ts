@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
   if (lookupError) return NextResponse.json({ error: 'Could not verify this payment.' }, { status: 500 })
   if (!pending) return NextResponse.json({ error: 'Payment reference not found.' }, { status: 404 })
   if (pending.status === 'active') return NextResponse.json({ ok: true, plan: pending.plan })
+  if (pending.status !== 'pending') return NextResponse.json({ error: 'This checkout has expired. Start a new checkout.' }, { status: 409 })
   if (PLAN_CODES[pending.plan] !== pending.plan_code) {
     return NextResponse.json({ error: 'The payment plan does not match this account.' }, { status: 409 })
   }
