@@ -10,6 +10,7 @@ type Subscription = {
   currency: string | null
   amount: number | null
   next_payment_date: string | null
+  authorization_url: string | null
   created_at: string
 }
 
@@ -145,6 +146,10 @@ export default function BillingClient({ reference }: { reference: string | null 
             <button disabled={busy !== null} onClick={cancel} style={{ marginTop: 18, background: 'transparent', border: '1px solid #633', color: '#e9a2a2', padding: '10px 14px', borderRadius: 8, cursor: 'pointer' }}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel renewal'}</button>
           )}
         </section>
+
+        {subscriptions.find(item => item.status === 'pending' && item.authorization_url) && (
+          <button onClick={() => window.location.assign(subscriptions.find(item => item.status === 'pending' && item.authorization_url)!.authorization_url!)} style={{ marginTop: 18, background: '#d9f34a', color: '#080808', border: 0, padding: '12px 16px', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}>Resume secure checkout</button>
+        )}
 
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16, marginTop: 24 }}>
           {([
