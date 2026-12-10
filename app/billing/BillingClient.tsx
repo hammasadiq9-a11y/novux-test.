@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 
@@ -28,13 +28,13 @@ export default function BillingClient({ reference }: { reference: string | null 
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const loadStatus = async (token: string) => {
+  const loadStatus = useCallback(async (token: string) => {
     const response = await fetch('/api/billing/status', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
     const data = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(data.error || 'Could not load billing status.')
     setPlan(data.plan || 'free')
     setSubscriptions(data.subscriptions || [])
-  }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -73,7 +73,7 @@ export default function BillingClient({ reference }: { reference: string | null 
     }
     void init()
     return () => { active = false }
-  }, [reference, router])
+  }, [reference, router, loadStatus])
 
   const checkout = async (selectedPlan: 'pro' | 'agency') => {
     setBusy(selectedPlan); setError(''); setMessage('')
@@ -139,7 +139,7 @@ export default function BillingClient({ reference }: { reference: string | null 
           <p style={{ color: '#888', fontSize: 11, letterSpacing: 1.5 }}>CURRENT PLAN</p>
           <h2 style={{ fontSize: 28, margin: '8px 0' }}>{loading ? 'Loading…' : planLabels[plan] || plan}</h2>
           {subscriptions[0] && <p style={{ color: '#999', fontSize: 13 }}>{subscriptions[0].status.replace('-', ' ')} · {formatAmount(subscriptions[0])}{subscriptions[0].next_payment_date ? ` · Next payment ${new Date(subscriptions[0].next_payment_date).toLocaleDateString()}` : ''}</p>}
-          {subscriptions.some(item => item.status === 'active' && item.plan !== 'free') && (
+          {subscriptions.some(item => ['active', 'attention'].includes(item.status) && item.plan !== 'free') && (
             <button disabled={busy !== null} onClick={cancel} style={{ marginTop: 18, background: 'transparent', border: '1px solid #633', color: '#e9a2a2', padding: '10px 14px', borderRadius: 8, cursor: 'pointer' }}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel renewal'}</button>
           )}
         </section>
