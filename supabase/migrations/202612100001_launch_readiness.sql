@@ -148,7 +148,7 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.reserve_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.reserve_generation_batch(uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.reserve_generation_batch(uuid, uuid, integer) TO service_role;
 
 CREATE TABLE IF NOT EXISTS public.billing_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
