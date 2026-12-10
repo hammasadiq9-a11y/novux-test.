@@ -511,13 +511,51 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
     }
 
     const data = await response.json()
-    const html = data.candidates?.[0]?.content?.parts
+    const candidate = data.candidates?.[0]
+    const finishReason = candidate?.finishReason
+
+    // Gemini can return partial content when the output-token budget is reached.
+    // Do not pass incomplete HTML into the save, preview, or deploy flow.
+    if (finishReason !== 'STOP') {
+      console.error('Gemini did not finish the website:', finishReason ?? 'missing finish reason')
+      return NextResponse.json(
+        { error: 'incomplete_generation', message: 'The website was not generated completely. Please try again.' },
+        { status: 502 },
+      )
+    }
+
+    const html = candidate?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
-    const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}$'), '').trim()
+    const clean = html.replace(new RegExp('^\\x60{3}html\\n?'), '').replace(new RegExp('\\n?\\x60{3}
 
-    if (!clean || !/<html[\s>]/i.test(clean) || !/<body[\s>]/i.test(clean)) {
-      return NextResponse.json({ error: 'Gemini returned invalid or empty HTML' }, { status: 502 })
+    const { error: usageError } = await supabaseAdmin
+      .from('profiles')
+      .update({ generations_used: (profile.generations_used ?? 0) + 1 })
+      .eq('id', user.id)
+
+    if (usageError) {
+      // Preserve the generated website even if metering fails; never discard paid-for model output.
+      console.error('Generation usage update failed:', usageError)
+      return NextResponse.json({ html: clean, state, usageWarning: 'Usage could not be recorded. Contact support if this repeats.' })
+    }
+
+    return NextResponse.json({ html: clean, state })
+
+  } catch (err) {
+    console.error('Route error:', err)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}), '').trim()
+
+    if (
+      !clean ||
+      !/<html[\s>]/i.test(clean) ||
+      !/<body[\s>]/i.test(clean) ||
+      !/<\/body\s*>/i.test(clean) ||
+      !/<\/html\s*>/i.test(clean)
+    ) {
+      return NextResponse.json({ error: 'Gemini returned incomplete or invalid HTML' }, { status: 502 })
     }
 
     const { error: usageError } = await supabaseAdmin
