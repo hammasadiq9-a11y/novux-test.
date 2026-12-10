@@ -115,6 +115,8 @@ export default function BillingClient({ reference }: { reference: string | null 
     }
   }
 
+  const hasCurrentSubscription = subscriptions.some(item => ['active', 'attention', 'non-renewing'].includes(item.status) && item.plan !== 'free')
+
   const formatAmount = (subscription: Subscription) => {
     if (subscription.amount == null || !subscription.currency) return 'Amount confirmed by provider'
     try {
@@ -153,8 +155,8 @@ export default function BillingClient({ reference }: { reference: string | null 
               <h2 style={{ fontSize: 24, margin: 0 }}>{item.title}</h2>
               <p style={{ color: '#d9f34a', fontWeight: 700, margin: '18px 0 10px' }}>{item.price}</p>
               <p style={{ color: '#999', minHeight: 48, lineHeight: 1.6 }}>{item.copy}</p>
-              <button disabled={busy !== null || plan === item.id} onClick={() => checkout(item.id)} style={{ width: '100%', minHeight: 46, border: 0, borderRadius: 8, background: plan === item.id ? '#333' : '#d9f34a', color: plan === item.id ? '#aaa' : '#080808', fontWeight: 700, cursor: busy !== null ? 'wait' : 'pointer' }}>
-                {busy === item.id ? 'Opening secure checkout…' : plan === item.id ? 'Current plan' : `Choose ${item.title}`}
+              <button disabled={busy !== null || plan === item.id || hasCurrentSubscription} onClick={() => checkout(item.id)} style={{ width: '100%', minHeight: 46, border: 0, borderRadius: 8, background: plan === item.id ? '#333' : '#d9f34a', color: plan === item.id ? '#aaa' : '#080808', fontWeight: 700, cursor: busy !== null ? 'wait' : 'pointer' }}>
+                {busy === item.id ? 'Opening secure checkout…' : plan === item.id ? 'Current plan' : hasCurrentSubscription ? 'Manage current plan first' : `Choose ${item.title}`}
               </button>
             </article>
           ))}
