@@ -176,6 +176,7 @@ Build a complete, distinctive website for ${brief.businessName}. Make the page a
     const { error } = await supabaseAdmin.rpc('release_generation_batch', {
       p_user_id: user.id,
       p_batch_id: batchId,
+      p_variation_index: variationIndex,
     })
     if (error) console.error('Could not release failed generation reservation:', error)
   }
