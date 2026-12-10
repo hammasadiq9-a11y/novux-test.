@@ -35,6 +35,11 @@ Create the Pro and Agency recurring plans in the same Paystack environment as th
 3. Subscribe to `charge.success`, `subscription.create`, `invoice.payment_failed`, `invoice.update`, `subscription.not_renew`, and `subscription.disable`.
 4. Test checkout, initial activation, a renewal, a failed invoice, and cancellation using Paystack test mode before enabling live payments.
 
+## Preview behavior
+
+- New and updated shared previews expire after 7 days. Saving or revising a project renews its preview link.
+- Existing preview links without an expiry timestamp use the project creation date plus 7 days as a fallback.
+
 ## Verification
 
 Run locally or in CI:
