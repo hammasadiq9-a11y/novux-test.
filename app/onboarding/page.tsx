@@ -198,8 +198,8 @@ export default function OnboardingPage() {
               {[
                 '✦ AI site generator — 2 unique variations per brief',
                 '🔍 Lead Finder — find businesses with no website',
-                '◈ SEO Auditor — analyse and improve your sites',
-                '▲ One-click deploy to your own domain',
+                '◈ SiteIQ — analyse your website quality',
+                '▲ Publish to a Novux-managed Cloudflare Pages URL',
               ].map(item => (
                 <p key={item} style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.825rem', color: 'rgba(255,255,255,0.5)', marginBottom: '0.5rem' }}>{item}</p>
               ))}
