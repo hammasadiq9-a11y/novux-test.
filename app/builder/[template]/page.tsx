@@ -205,10 +205,10 @@ function VariationPicker({ variations, onPick, onRegenerate }: { variations: str
           <Label style={{ display: 'block', marginBottom: '1rem' }}>STEP 7 — CHOOSE YOUR VARIATION</Label>
           <Rule style={{ marginBottom: '2rem' }} />
           <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.5rem, 6vw, 5rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, color: 'var(--text)' }}>
-            Two sites.<br /><span style={{ color: 'var(--accent)' }}>Pick one.</span>
+            {variations.length === 1 ? 'Your site.' : 'Two sites.'}<br /><span style={{ color: 'var(--accent)' }}>{variations.length === 1 ? 'Ready to go.' : 'Pick one.'}</span>
           </h2>
         </div>
-        <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '3rem' }}>
+        <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(2, variations.length)}, minmax(0, 1fr))`, gap: '1.5rem', marginBottom: '3rem' }}>
           {variations.map((html, i) => (
             <div key={i} onClick={() => onPick(html)} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}
               style={{ borderRadius: '16px', overflow: 'hidden', border: `1px solid ${hovered === i ? 'rgba(232,255,71,0.35)' : 'var(--border)'}`, backgroundColor: 'var(--surface)', cursor: 'pointer', transition: 'border-color 250ms, transform 300ms', transform: hovered === i ? 'translateY(-6px)' : 'translateY(0)', opacity: 0 }}>
@@ -626,7 +626,6 @@ export default function BuilderPage() {
   const [businessName,   setBusinessName]   = useState(searchParams.get('business_name') ?? '')
   const [offering,       setOffering]       = useState('')
   const [city,           setCity]           = useState(searchParams.get('city') ?? '')
-  const reviews = (searchParams.get('reviews') ?? '').slice(0, 12000)
   const [targetCustomer, setTargetCustomer] = useState('')
   const [goal,           setGoal]           = useState('')
   const [brandFeel,      setBrandFeel]      = useState('')
@@ -643,7 +642,7 @@ export default function BuilderPage() {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => { gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }) }, [])
 
-  const generateOne = async (): Promise<{ html: string; state: object }> => {
+  const generateOne = async (batchId: string): Promise<{ html: string; state: object }> => {
     const { data: { session } } = await supabase.auth.getSession()
     const res  = await fetch('/api/generate', {
       method: 'POST',
@@ -651,7 +650,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, reviews }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, batchId }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -668,9 +667,25 @@ export default function BuilderPage() {
   const handleGenerate = async () => {
     setIsError(false); setStep(7); setReadyCount(0)
     try {
-      const results = await Promise.all([generateOne(), generateOne()])
-      setVariations(results.map(r => r.html))
-      setCurrentState(results[0].state)
+      // Both variations belong to one brief and therefore share one quota reservation.
+      const batchId = crypto.randomUUID()
+      const results = await Promise.allSettled([generateOne(batchId), generateOne(batchId)])
+      const successful = results
+        .filter((result): result is PromiseFulfilledResult<{ html: string; state: object }> => result.status === 'fulfilled')
+        .map(result => result.value)
+
+      if (successful.length === 0) {
+        const failed = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+        throw failed?.reason ?? new Error('Website generation failed. Please try again.')
+      }
+
+      setVariations(successful.map(result => result.html))
+      setCurrentState(successful[0].state)
+      if (successful.length === 1) {
+        setErrorMessage('One variation is ready. The second could not be completed, but you can still use this one.')
+      } else {
+        setErrorMessage('')
+      }
       setStep(8)
     } catch (err: any) {
       console.error(err); setIsError(true); setStep(6)
@@ -710,7 +725,7 @@ export default function BuilderPage() {
   }
 
   if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
-  if (step === 8 && variations.length === 2) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
+  if (step === 8 && variations.length > 0) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
   return (
