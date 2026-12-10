@@ -17,7 +17,16 @@ export async function GET(
     .eq('id', projectId).eq('user_id', user.id).maybeSingle()
   if (error) return NextResponse.json({ error: 'Could not load project' }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
-  return NextResponse.json({ project: data, site: normalizeProjectSite(data) })
+  const { data: submissions, error: submissionsError } = await sb.from('project_submissions')
+    .select('id, submission_type, payload, source_path, created_at')
+    .eq('project_id', projectId)
+    .order('created_at', { ascending: false })
+    .limit(50)
+  if (submissionsError) {
+    console.error('Could not load project submissions:', submissionsError)
+    return NextResponse.json({ error: 'Could not load project submissions. Apply the multi-page project migration first.' }, { status: 503 })
+  }
+  return NextResponse.json({ project: data, site: normalizeProjectSite(data), submissions: submissions ?? [] })
 }
 
 export async function PATCH(
