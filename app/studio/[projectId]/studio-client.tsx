@@ -130,7 +130,10 @@ export default function StudioClient({ projectId }: { projectId: string }) {
             ? <><p className="mb-2 text-xs text-white/40">Click and edit text directly in the preview, then select Apply visual edits before saving.</p><iframe ref={previewRef} title={activePage.title} srcDoc={editablePreview(activePage.html)} sandbox="allow-scripts allow-forms allow-popups" className="h-[75vh] w-full rounded-xl border border-white/10 bg-white" /></>
             : <textarea aria-label="Page HTML source" value={activePage.html} onChange={event => updatePage({ html: event.target.value })} spellCheck={false} className="min-h-[75vh] w-full resize-y rounded-xl border border-white/10 bg-[#111114] p-4 font-mono text-xs leading-6 text-white/90 outline-none focus:border-lime-300/60" />}
         </> : <p className="text-white/50">This project has no pages yet.</p>}
-        <IntelligenceClient projectId={projectId} />
+        <IntelligenceClient projectId={projectId} activePath={activePage?.path ?? '/'} onApplied={(path, html) => {
+          setPages(current => current.map(page => page.path === path ? { ...page, html } : page))
+          setNotice('AI improvement saved. Review the page and redeploy when ready.')
+        }} />
         <section className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="font-semibold">Form submissions</h2><p className="mt-1 text-sm text-white/45">Contact, booking and quote requests received from your published website.</p></div>
