@@ -89,6 +89,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many generation requests. Please wait a minute.' }, { status: 429 })
   }
 
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) {
+    console.error('GEMINI_API_KEY is not configured')
+    return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
+  }
+
   const batchId = typeof body.batchId === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.batchId)
       ? body.batchId
@@ -162,12 +168,6 @@ TRUST AND EVIDENCE
 No permissioned customer review content was supplied. Do not create testimonials, review quotes, star ratings, client logos, statistics, awards, credentials or implied social proof.
 
 Build a complete, distinctive website for ${brief.businessName}. Make the page architecture appropriate to this business rather than forcing a fixed section list. Prioritise the primary action while keeping every claim grounded in the supplied information. If contact details, prices, opening hours, addresses, product inventory or booking integrations were not supplied, do not fabricate them. Do not present a non-functional form or button as operational. If a feature requires a backend that is not available, make that limitation clear in the interface or use a working contact link only when a real contact destination was supplied.`
-
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    console.error('GEMINI_API_KEY is not configured')
-    return NextResponse.json({ error: 'AI provider is not configured' }, { status: 500 })
-  }
 
   let reservationHeld = true
   const releaseReservation = async () => {
