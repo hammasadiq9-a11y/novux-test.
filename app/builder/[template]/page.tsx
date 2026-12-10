@@ -441,7 +441,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
     setChatLog(p => [...p, { from: 'user', text: msg }])
     try {
       const { data: { session } } = await supabase.auth.getSession()
-      const res  = await fetch('/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) }, body: JSON.stringify({ currentCode, revisionRequest: msg, history: revHistory }) })
+      const res  = await fetch('/api/revise', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) }, body: JSON.stringify({ projectId, revisionRequest: msg, history: revHistory }) })
       const data = await res.json()
       if (data.updatedCode) {
         setCurrentCode(data.updatedCode)
