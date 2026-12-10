@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user.email || !user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email before deploying a website.' }, { status: 403 })
     const sb = getAdminClient()
     const { data: profile, error: profileError } = await sb
       .from('profiles')
