@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     // from a business name supplied by the browser.
     const { data: ownedProject, error: projectLookupError } = await sb
       .from('projects')
-      .select('id, name, html')
+      .select('id, name, html, pages')
       .eq('id', projectId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -111,8 +111,14 @@ export async function POST(req: NextRequest) {
     }
     if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
 
-    if (!validateHtml(ownedProject.html)) {
-      return NextResponse.json({ error: 'The saved project HTML is invalid. Save a complete version before deploying.' }, { status: 409 })
+    const pages = Array.isArray(ownedProject.pages) && ownedProject.pages.length
+      ? ownedProject.pages
+      : [{ path: '/', html: ownedProject.html }]
+    if (pages.length > 30 || !pages.every((page: { path?: string; html?: string }) =>
+      typeof page.path === 'string' && /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(page.path) &&
+      typeof page.html === 'string' && validateHtml(page.html)
+    ) || !pages.some((page: { path: string }) => page.path === '/')) {
+      return NextResponse.json({ error: 'The saved project pages are invalid. Save a complete version before deploying.' }, { status: 409 })
     }
 
     const nameSlug = toSlug(ownedProject.name || '').slice(0, 40) || 'novux-site'
@@ -128,7 +134,7 @@ export async function POST(req: NextRequest) {
     // 3 — Deploy the HTML
     // Deploy only the HTML loaded from the project owned by this authenticated user.
     // Never trust HTML supplied in the browser request for a production deployment.
-    const deploy = await deployDirect(slug, ownedProject.html)
+    const deploy = await deployDirect(slug, pages)
     if (!deploy.ok) {
       return NextResponse.json({ error: deploy.error }, { status: 502 })
     }
@@ -177,32 +183,31 @@ export async function POST(req: NextRequest) {
 }
 
 // ─── Direct upload via multipart form ─────────────────────────────────────────
-async function deployDirect(slug: string, html: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+async function deployDirect(
+  slug: string,
+  pages: Array<{ path: string; html: string }>,
+): Promise<{ ok: boolean; url?: string; error?: string }> {
   try {
-    const htmlHash = await hashString(html)
-
+    const files = await Promise.all(pages.map(async page => {
+      const normalizedPath = page.path === '/' ? '/index.html' : `${page.path.replace(/\/$/, '')}/index.html`
+      return { path: normalizedPath, html: page.html, hash: await hashString(page.html) }
+    }))
+    const manifest = Object.fromEntries(files.map(file => [file.path, file.hash]))
     const form = new FormData()
-    form.append('manifest', JSON.stringify({ '/index.html': htmlHash }))
-    form.append(
-      htmlHash,
-      new Blob([html], { type: 'text/html' }),
-      'index.html',
-    )
+    form.append('manifest', JSON.stringify(manifest))
+    for (const file of files) {
+      form.append(file.hash, new Blob([file.html], { type: 'text/html' }), file.path.replace(/^\//, ''))
+    }
 
-    const res = await fetch(
-      `${CF_BASE}/pages/projects/${slug}/deployments`,
-      {
-        method:  'POST',
-        headers: { 'Authorization': `Bearer ${CF_TOKEN}` },
-        body:    form,
-      },
-    )
-
+    const res = await fetch(`${CF_BASE}/pages/projects/${slug}/deployments`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${CF_TOKEN}` },
+      body: form,
+    })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
       return { ok: false, error: err.errors?.[0]?.message ?? `CF error ${res.status}` }
     }
-
     return { ok: true, url: `https://${slug}.pages.dev` }
   } catch (err) {
     return { ok: false, error: String(err) }
