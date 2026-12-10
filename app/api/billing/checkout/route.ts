@@ -28,7 +28,11 @@ export async function POST(req: NextRequest) {
   }
 
   const reference = `novux_${randomUUID().replace(/-/g, '')}`
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin).replace(/\/$/, '')
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL
+  if (!configuredSiteUrl || !configuredSiteUrl.startsWith('https://')) {
+    return NextResponse.json({ error: 'The public site URL is not configured for secure checkout.' }, { status: 503 })
+  }
+  const siteUrl = configuredSiteUrl.replace(/\/$/, '')
   const sb = getAdminClient()
 
   const { data: currentSubscription, error: currentError } = await sb.from('billing_subscriptions')
@@ -109,7 +113,8 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user.id)
     if (saveUrlError) {
       console.error('Could not save Paystack checkout URL:', saveUrlError)
-      return NextResponse.json({ error: 'Checkout was created but could not be saved. Please contact support before retrying.' }, { status: 500 })
+      await sb.from('billing_subscriptions').update({ status: 'failed' }).eq('reference', reference).eq('user_id', user.id)
+      return NextResponse.json({ error: 'Checkout was created but could not be saved. Please start again.' }, { status: 500 })
     }
 
     return NextResponse.json({ authorizationUrl: result.data.authorization_url, reference })
