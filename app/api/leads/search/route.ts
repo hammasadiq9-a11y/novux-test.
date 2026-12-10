@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, rateLimit } from '@/lib/server-auth'
 
-type GoogleReview = {
-  authorAttribution?: { displayName?: string }
-  rating?: number
-  text?: { text?: string }
-  publishTime?: string
-}
-
 type GooglePlace = {
   id?: string
   displayName?: { text?: string }
@@ -18,7 +11,6 @@ type GooglePlace = {
   websiteUri?: string
   rating?: number
   userRatingCount?: number
-  reviews?: GoogleReview[]
 }
 
 export async function POST(req: NextRequest) {
@@ -61,10 +53,6 @@ export async function POST(req: NextRequest) {
           'places.nationalPhoneNumber',
           'places.rating',
           'places.userRatingCount',
-          'places.reviews.authorAttribution.displayName',
-          'places.reviews.rating',
-          'places.reviews.text',
-          'places.reviews.publishTime',
         ].join(','),
       },
       body: JSON.stringify({ textQuery: `${query} in ${location}`, pageSize: 10 }),
@@ -81,13 +69,6 @@ export async function POST(req: NextRequest) {
       .filter(place => place.id && place.displayName?.text)
       .map(place => {
         const placeId = place.id as string
-        const reviews = (place.reviews ?? []).map(review => ({
-          author: review.authorAttribution?.displayName ?? 'Google user',
-          rating: typeof review.rating === 'number' ? review.rating : 0,
-          text: review.text?.text ?? '',
-          time: review.publishTime ? Math.floor(Date.parse(review.publishTime) / 1000) : 0,
-        })).filter(review => review.text)
-
         return {
           id: placeId,
           place_id: placeId,
@@ -101,7 +82,6 @@ export async function POST(req: NextRequest) {
           google_maps_url: `https://www.google.com/maps/search/?api=1&query_place_id=${encodeURIComponent(placeId)}`,
           has_website: Boolean(place.websiteUri),
           lead_status: 'new',
-          reviews,
         }
       })
 
