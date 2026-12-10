@@ -81,10 +81,10 @@ export async function POST(req: NextRequest) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
     }
-    const { html, projectId } = body
+    const { projectId } = body
 
-    if (!validateHtml(html) || typeof projectId !== 'string' || !projectId.trim()) {
-      return NextResponse.json({ error: 'A valid projectId and html are required' }, { status: 400 })
+    if (typeof projectId !== 'string' || !projectId.trim()) {
+      return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
     }
 
     if (!CF_ACCOUNT || !CF_TOKEN) {
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
     // from a business name supplied by the browser.
     const { data: ownedProject, error: projectLookupError } = await sb
       .from('projects')
-      .select('id, name')
+      .select('id, name, html')
       .eq('id', projectId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -106,6 +106,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Could not verify project ownership' }, { status: 500 })
     }
     if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+
+    if (!validateHtml(ownedProject.html)) {
+      return NextResponse.json({ error: 'The saved project HTML is invalid. Save a complete version before deploying.' }, { status: 409 })
+    }
 
     const nameSlug = toSlug(ownedProject.name || '').slice(0, 40) || 'novux-site'
     const projectSuffix = ownedProject.id.replace(/-/g, '').slice(0, 12)
@@ -118,7 +122,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 3 — Deploy the HTML
-    const deploy = await deployDirect(slug, html)
+    // Deploy only the HTML loaded from the project owned by this authenticated user.
+    // Never trust HTML supplied in the browser request for a production deployment.
+    const deploy = await deployDirect(slug, ownedProject.html)
     if (!deploy.ok) {
       return NextResponse.json({ error: deploy.error }, { status: 502 })
     }
