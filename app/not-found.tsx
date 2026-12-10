@@ -12,7 +12,7 @@ export default function NotFound() {
         Lost in<br /><span style={{ color: '#C8FF00' }}>the build.</span>
       </h1>
       <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '1rem', color: 'rgba(255,255,255,0.4)', lineHeight: 1.65, maxWidth: '400px', marginBottom: '2.5rem' }}>
-        This page doesn't exist. But your next website is just one click away.
+        This page doesn&apos;t exist. But your next website is just one click away.
       </p>
       <div style={{ display: 'flex', gap: '0.875rem', flexWrap: 'wrap', justifyContent: 'center' }}>
         <button onClick={() => router.push('/')}
