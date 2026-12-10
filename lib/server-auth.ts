@@ -30,7 +30,9 @@ export function validateHtml(html: unknown, max = 600_000): html is string {
     html.length > 0 &&
     html.length <= max &&
     /<html[\s>]/i.test(html) &&
-    /<body[\s>]/i.test(html)
+    /<body[\s>]/i.test(html) &&
+    /<\/body\s*>/i.test(html) &&
+    /<\/html\s*>/i.test(html)
 }
 
 export function validateText(value: unknown, max: number): value is string {
