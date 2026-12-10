@@ -259,7 +259,9 @@ BEGIN
   END IF;
 
   RETURN true;
-END;\n$;\nREVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
+END;
+$;
+REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid, integer) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
