@@ -80,6 +80,17 @@ interface User {
   site_count: number
 }
 
+interface Subscription {
+  id: string
+  user_id: string
+  plan: string
+  status: string
+  amount: number | null
+  currency: string | null
+  next_payment_date: string | null
+  created_at: string
+}
+
 interface Project {
   id:         string
   name:       string
@@ -182,6 +193,7 @@ export default function AdminPage() {
   const [loading,    setLoading]    = useState(true)
   const [users,      setUsers]      = useState<User[]>([])
   const [projects,   setProjects]   = useState<Project[]>([])
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
   const [userSearch, setUserSearch] = useState('')
   const [siteSearch, setSiteSearch] = useState('')
 
@@ -208,6 +220,7 @@ export default function AdminPage() {
       const payload = await res.json()
       setUsers(payload.users ?? [])
       setProjects(payload.projects ?? [])
+      setSubscriptions(payload.subscriptions ?? [])
 
       setLoading(false)
     }
@@ -231,7 +244,8 @@ export default function AdminPage() {
     if (!session) return
     const res = await fetch('/api/admin', { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ userId, plan: newPlan }) })
     if (!res.ok) return
-    setUsers(prev => prev.map(u => u.id === userId ? { ...u, plan: newPlan } : u))
+    const payload = await res.json().catch(() => ({}))
+    setUsers(prev => prev.map(u => u.id === userId ? { ...u, plan: payload.plan ?? newPlan } : u))
   }
 
   const deleteSite = async (id: string) => {
@@ -247,8 +261,17 @@ export default function AdminPage() {
 
   const totalSites    = projects.length
   const totalUsers    = users.length
-  const proUsers      = users.filter(u => u.plan === 'pro').length
-  const agencyUsers   = users.filter(u => u.plan === 'agency').length
+  const paidSubscriptions = subscriptions.filter(s => s.status === 'active' || s.status === 'non-renewing')
+  const proUsers      = paidSubscriptions.filter(s => s.plan === 'pro').length
+  const agencyUsers   = paidSubscriptions.filter(s => s.plan === 'agency').length
+  const revenueByCurrency = paidSubscriptions.reduce((totals, item) => {
+    if (item.amount != null && item.currency) totals[item.currency] = (totals[item.currency] ?? 0) + item.amount
+    return totals
+  }, {} as Record<string, number>)
+  const mrrLabel = Object.entries(revenueByCurrency).map(([currency, amount]) => {
+    try { return new Intl.NumberFormat('en', { style: 'currency', currency }).format(amount / 100) }
+    catch { return `${currency} ${(amount / 100).toLocaleString()}` }
+  }).join(' · ') || 'No confirmed subscription revenue yet'
   const bannedUsers   = users.filter(u => u.plan === 'banned').length
   const sitesThisWeek = projects.filter(p => Date.now() - new Date(p.created_at).getTime() < 7 * 86400000).length
 
@@ -330,13 +353,13 @@ export default function AdminPage() {
                   <Rule style={{ marginBottom: '2rem' }} />
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2rem' }}>
                     {[
-                      { label: 'MRR (estimate)', value: `$${(proUsers * 49 + agencyUsers * 99).toLocaleString()}`, sub: 'Based on current plans' },
-                      { label: 'Pro Revenue',    value: `$${(proUsers * 49).toLocaleString()}`,                   sub: `${proUsers} pro users × $49` },
-                      { label: 'Agency Revenue', value: `$${(agencyUsers * 99).toLocaleString()}`,                sub: `${agencyUsers} agency users × $99` },
+                      { label: 'Confirmed recurring revenue', value: mrrLabel, sub: 'Active and non-renewing Paystack subscriptions' },
+                      { label: 'Pro subscriptions', value: String(proUsers), sub: 'Confirmed paid subscriptions' },
+                      { label: 'Agency subscriptions', value: String(agencyUsers), sub: 'Confirmed paid subscriptions' },
                     ].map(r => (
                       <div key={r.label}>
                         <Label style={{ display: 'block', marginBottom: '0.5rem' }}>{r.label.toUpperCase()}</Label>
-                        <p style={{ fontFamily: 'var(--f-label)', fontSize: '2.25rem', color: 'var(--accent)', lineHeight: 1, marginBottom: '0.25rem' }}>{r.value}</p>
+                        <p style={{ fontFamily: 'var(--f-label)', fontSize: '1.6rem', color: 'var(--accent)', lineHeight: 1.2, marginBottom: '0.25rem' }}>{r.value}</p>
                         <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', color: 'var(--muted)' }}>{r.sub}</p>
                       </div>
                     ))}
