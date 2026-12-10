@@ -53,7 +53,11 @@ export async function POST(req: NextRequest) {
     const metadata = payment.metadata ?? {}
     const paidEmail = payment.customer?.email?.toLowerCase()
     const metadataUserId = metadata.user_id
-    const paidPlanCode = payment.plan_code ?? payment.plan?.plan_code ?? payment.plan
+    const paidPlanCode = typeof payment.plan_code === 'string'
+      ? payment.plan_code
+      : typeof payment.plan?.plan_code === 'string'
+        ? payment.plan.plan_code
+        : null
     if (
       payment.reference !== reference ||
       metadataUserId !== user.id ||
