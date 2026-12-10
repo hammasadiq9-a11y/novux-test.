@@ -10,18 +10,18 @@ const SAFE_PATH = /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/
 export async function POST(req: NextRequest) {
   const length = Number(req.headers.get('content-length') ?? 0)
   if (length > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'Submission is too large' }, { status: 413 })
+    return json({ error: 'Submission is too large' }, 413)
   }
 
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
       typeof body.projectId !== 'string' || !UUID.test(body.projectId)) {
-    return NextResponse.json({ error: 'Invalid submission' }, { status: 400 })
+    return json({ error: 'Invalid submission' }, 400)
   }
 
   // The hidden field is a honeypot. Quietly accept bot submissions without storing them.
-  if (typeof body.website !== 'undefined' && String(body.website).trim()) {
-    return NextResponse.json({ ok: true })
+  if (typeof body.payload?.website !== 'undefined' && String(body.payload.website).trim()) {
+    return json({ ok: true })
   }
 
   const submissionType = ['contact', 'booking', 'quote'].includes(body.submissionType)
@@ -31,19 +31,19 @@ export async function POST(req: NextRequest) {
     ? body.sourcePath
     : '/'
   if (!body.payload || typeof body.payload !== 'object' || Array.isArray(body.payload)) {
-    return NextResponse.json({ error: 'Submission fields are required' }, { status: 400 })
+    return json({ error: 'Submission fields are required' }, 400)
   }
 
   const entries = Object.entries(body.payload as Record<string, unknown>)
   if (!entries.length || entries.length > MAX_FIELDS) {
-    return NextResponse.json({ error: 'Invalid number of form fields' }, { status: 400 })
+    return json({ error: 'Invalid number of form fields' }, 400)
   }
 
   const payload: Record<string, string> = {}
   for (const [key, value] of entries) {
     if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,59}$/.test(key) ||
         typeof value !== 'string' || value.length > MAX_VALUE_LENGTH) {
-      return NextResponse.json({ error: 'Invalid form field' }, { status: 400 })
+      return json({ error: 'Invalid form field' }, 400)
     }
     payload[key] = value.trim()
   }
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
     'unknown'
   if (!await rateLimit(`public-submission:${body.projectId}:${forwarded.slice(0, 80)}`, 5, 600_000)) {
-    return NextResponse.json({ error: 'Too many submissions. Please try again later.' }, { status: 429 })
+    return json({ error: 'Too many submissions. Please try again later.' }, 429)
   }
 
   const db = getAdminClient()
@@ -61,8 +61,8 @@ export async function POST(req: NextRequest) {
     .select('id, deployed_url')
     .eq('id', body.projectId)
     .maybeSingle()
-  if (lookupError) return NextResponse.json({ error: 'Could not verify this website' }, { status: 500 })
-  if (!project?.deployed_url) return NextResponse.json({ error: 'This website is not published yet' }, { status: 404 })
+  if (lookupError) return json({ error: 'Could not verify this website' }, 500)
+  if (!project?.deployed_url) return json({ error: 'This website is not published yet' }, 404)
 
   const { error } = await db.from('project_submissions').insert({
     project_id: project.id,
@@ -72,8 +72,8 @@ export async function POST(req: NextRequest) {
   })
   if (error) {
     console.error('Public website submission failed:', error)
-    return NextResponse.json({ error: 'Could not submit the form. Please try again.' }, { status: 500 })
+    return json({ error: 'Could not submit the form. Please try again.' }, 500)
   }
 
-  return NextResponse.json({ ok: true, message: 'Your submission has been received.' })
+  return json({ ok: true, message: 'Your submission has been received.' })
 }
