@@ -10,13 +10,17 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
   const { token } = await params
   const { data: project } = await supabase
     .from('projects')
-    .select('name, html, preview_expires_at')
+    .select('name, html, preview_expires_at, created_at')
     .eq('preview_token', token)
     .single()
 
   if (!project) notFound()
 
-  if (project.preview_expires_at && new Date(project.preview_expires_at) < new Date()) {
+  const previewExpiry = project.preview_expires_at
+    ? new Date(project.preview_expires_at)
+    : new Date(new Date(project.created_at).getTime() + 7 * 24 * 60 * 60 * 1000)
+
+  if (previewExpiry < new Date()) {
     return (
       <div style={{ minHeight: '100vh', backgroundColor: '#0a0a0a', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', textAlign: 'center', padding: '2rem' }}>
         <p style={{ fontSize: '2rem', marginBottom: '1rem' }}>⏳</p>
