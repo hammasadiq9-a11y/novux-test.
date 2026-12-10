@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS public.generation_batches (
 );
 CREATE INDEX IF NOT EXISTS generation_batches_created_at_idx
   ON public.generation_batches (created_at);
+CREATE INDEX IF NOT EXISTS generation_batches_user_created_at_idx
+  ON public.generation_batches (user_id, created_at DESC);
 
 ALTER TABLE public.generation_batches ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.generation_batches FROM PUBLIC, anon, authenticated;
@@ -96,7 +98,9 @@ BEGIN
   END IF;
 
   -- Serialize reservations for one account before checking either the batch
-  -- or the plan quota. This prevents parallel calls from racing the free cap.
+  -- or the plan quota. This prevents parallel calls from racing any plan cap.
+  DELETE FROM public.generation_batches
+    WHERE user_id = p_user_id AND created_at < now() - interval '90 days';
   SELECT plan, COALESCE(generations_used, 0)
     INTO v_plan, v_used
     FROM public.profiles
@@ -129,6 +133,22 @@ BEGIN
       WHERE user_id = p_user_id AND batch_id = p_batch_id;
 
     RETURN QUERY SELECT true, 'variation_reserved'::text;
+    RETURN;
+  END IF;
+
+  IF v_plan = 'pro' AND (
+    SELECT count(*) FROM public.generation_batches
+    WHERE user_id = p_user_id AND created_at >= now() - interval '24 hours'
+  ) >= 30 THEN
+    RETURN QUERY SELECT false, 'daily_limit'::text;
+    RETURN;
+  END IF;
+
+  IF v_plan = 'agency' AND (
+    SELECT count(*) FROM public.generation_batches
+    WHERE user_id = p_user_id AND created_at >= now() - interval '24 hours'
+  ) >= 60 THEN
+    RETURN QUERY SELECT false, 'daily_limit'::text;
     RETURN;
   END IF;
 
