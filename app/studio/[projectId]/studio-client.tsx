@@ -32,10 +32,8 @@ export default function StudioClient({ projectId }: { projectId: string }) {
       const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
         headers: { Authorization: `Bearer ${session.access_token}` },
       })
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error ?? 'Could not load this project')
-        return data as ProjectResponse
-      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error ?? 'Could not load this project')
       if (cancelled) return
       setProjectName(data.project.name)
       setPages(data.site.pages)
