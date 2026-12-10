@@ -147,7 +147,8 @@ export default function StudioClient({ projectId }: { projectId: string }) {
       </div>
     </header>
     {error && <p role="alert" className="mx-5 mt-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-    {liveUrl && <p className="mx-5 mt-3 text-sm text-white/70">Live website: <a href={liveUrl} target="_blank" rel="noreferrer" className="text-lime-200 underline">{liveUrl}</a></p>}\n    {notice && <p role="status" className="mx-5 mt-4 rounded-lg border border-lime-300/20 bg-lime-300/10 p-3 text-sm text-lime-200">{notice}</p>}
+    {liveUrl && <p className="mx-5 mt-3 text-sm text-white/70">Live website: <a href={liveUrl} target="_blank" rel="noreferrer" className="text-lime-200 underline">{liveUrl}</a></p>}
+    {notice && <p role="status" className="mx-5 mt-4 rounded-lg border border-lime-300/20 bg-lime-300/10 p-3 text-sm text-lime-200">{notice}</p>}
     <div className="grid min-h-[calc(100vh-80px)] grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="border-b border-white/10 p-4 md:border-b-0 md:border-r">
         <div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold uppercase tracking-wider text-white/40">Pages</h2><button onClick={addPage} className="rounded-md bg-white/10 px-2 py-1 text-xs">+ Add page</button></div>
