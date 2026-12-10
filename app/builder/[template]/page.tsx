@@ -565,7 +565,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
                   <div style={{ padding: '3rem 0', textAlign: 'center' }}>
                     <p style={{ fontFamily: 'var(--f-label)', fontSize: '3rem', color: 'var(--border2)', marginBottom: '1rem' }}>✦</p>
                     <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.825rem', color: 'var(--muted)', lineHeight: 1.7 }}>
-                      "Make the hero darker"<br />"Add a pricing section"<br />"Change font to serif"<br />"Rewrite copy for lawyers"
+                      &quot;Make the hero darker&quot;<br />&quot;Add a pricing section&quot;<br />&quot;Change font to serif&quot;<br />&quot;Rewrite copy for lawyers&quot;
                     </p>
                   </div>
                 )}
