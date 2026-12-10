@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
+import { rewritePreviewLinks } from '@/lib/projects/preview'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -30,7 +31,7 @@ export default async function MultiPagePreview({
 
   return <iframe
     title={`${project.name} · ${page.title ?? requestedPath}`}
-    srcDoc={page.html}
+    srcDoc={rewritePreviewLinks(page.html, token)}
     sandbox="allow-scripts allow-forms allow-popups"
     style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 0 }}
   />
