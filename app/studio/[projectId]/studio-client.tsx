@@ -7,7 +7,6 @@ import { supabase } from '@/lib/supabase'
 
 type Page = { id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }
 type Submission = { id: string; submission_type: string; payload: Record<string, string>; source_path: string; created_at: string }
-type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> }; submissions: Submission[] }
 
 function editablePreview(html: string) {
   const bridge = '<script id="novux-editor-bridge">document.designMode="on";window.addEventListener("message",function(event){if(event.data&&event.data.type==="novux:export-html"){const bridge=document.getElementById("novux-editor-bridge");if(bridge)bridge.remove();parent.postMessage({type:"novux:visual-edit",html:"<!doctype html>"+document.documentElement.outerHTML},"*")}})</script>'
@@ -47,6 +46,7 @@ export default function StudioClient({ projectId }: { projectId: string }) {
       if (cancelled) return
       setProjectName(data.project.name)
       setPages(data.site.pages)
+      setSubmissions(data.submissions ?? [])
       setActiveId(data.site.pages[0]?.id ?? '')
     }
     load().catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load this project') })
