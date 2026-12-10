@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import IntelligenceClient from './intelligence-client'
+import { supabase } from '@/lib/supabase'
 
 type Page = { id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }
 type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> } }
@@ -20,30 +21,30 @@ export default function StudioClient({ projectId }: { projectId: string }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editMode, setEditMode] = useState<'preview' | 'source'>('preview')
-  const [source, setSource] = useState('')
 
   const activePage = useMemo(() => pages.find(page => page.id === activeId) ?? pages[0], [pages, activeId])
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/projects/${encodeURIComponent(projectId)}`)
-      .then(async response => {
+    const load = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Please sign in again to edit this project.')
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
         const data = await response.json()
         if (!response.ok) throw new Error(data.error ?? 'Could not load this project')
         return data as ProjectResponse
       })
-      .then(data => {
-        if (cancelled) return
-        setProjectName(data.project.name)
-        setPages(data.site.pages)
-        setActiveId(data.site.pages[0]?.id ?? '')
-      })
-      .catch(err => { if (!cancelled) setError(err.message) })
+      if (cancelled) return
+      setProjectName(data.project.name)
+      setPages(data.site.pages)
+      setActiveId(data.site.pages[0]?.id ?? '')
+    }
+    load().catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load this project') })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [projectId])
-
-  useEffect(() => { if (activePage) setSource(activePage.html) }, [activePage?.id, activePage?.html])
 
   const updatePage = useCallback((patch: Partial<Page>) => {
     if (!activePage) return
@@ -53,9 +54,11 @@ export default function StudioClient({ projectId }: { projectId: string }) {
   const save = async () => {
     setSaving(true); setError(''); setNotice('')
     try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Please sign in again before saving.')
       const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ pages, settings: { siteName: projectName } }),
       })
       const data = await response.json()
@@ -103,7 +106,7 @@ export default function StudioClient({ projectId }: { projectId: string }) {
         {activePage ? <><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{activePage.title}</h2><p className="text-xs text-white/40">{activePage.path}</p></div><label className="text-xs text-white/50">Page title <input value={activePage.title} onChange={event => updatePage({ title: event.target.value })} className="ml-2 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-white" /></label></div>
           {editMode === 'preview'
             ? <iframe title={activePage.title} srcDoc={activePage.html} sandbox="allow-scripts allow-forms allow-popups" className="h-[75vh] w-full rounded-xl border border-white/10 bg-white" />
-            : <textarea aria-label="Page HTML source" value={source} onChange={event => { setSource(event.target.value); updatePage({ html: event.target.value }) }} spellCheck={false} className="min-h-[75vh] w-full resize-y rounded-xl border border-white/10 bg-[#111114] p-4 font-mono text-xs leading-6 text-white/90 outline-none focus:border-lime-300/60" />}
+            : <textarea aria-label="Page HTML source" value={activePage.html} onChange={event => updatePage({ html: event.target.value })} spellCheck={false} className="min-h-[75vh] w-full resize-y rounded-xl border border-white/10 bg-[#111114] p-4 font-mono text-xs leading-6 text-white/90 outline-none focus:border-lime-300/60" />}
         </> : <p className="text-white/50">This project has no pages yet.</p>}
         <IntelligenceClient projectId={projectId} />
       </section>
