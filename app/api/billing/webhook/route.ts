@@ -53,33 +53,46 @@ export async function POST(req: NextRequest) {
   try {
     if (eventName === 'charge.success') {
       const reference = typeof data.reference === 'string' ? data.reference : ''
-      const metadata = data.metadata ?? {}
-      let query = sb.from('billing_subscriptions').select('id, user_id, plan, reference').eq('status', 'pending')
-      if (reference) query = query.eq('reference', reference)
-      else if (typeof data.subscription?.subscription_code === 'string') {
-        query = sb.from('billing_subscriptions').select('id, user_id, plan, reference')
-          .eq('subscription_code', data.subscription.subscription_code)
-      } else {
-        query = null as never
+      const subscriptionCodeFromCharge = data.subscription?.subscription_code
+      let pending = null
+
+      if (reference) {
+        const { data: byReference, error } = await sb.from('billing_subscriptions')
+          .select('id, user_id, plan, reference')
+          .eq('reference', reference)
+          .in('status', ['pending', 'active'])
+          .maybeSingle()
+        if (error) throw error
+        pending = byReference
+      } else if (typeof subscriptionCodeFromCharge === 'string') {
+        const { data: bySubscription, error } = await sb.from('billing_subscriptions')
+          .select('id, user_id, plan, reference')
+          .eq('subscription_code', subscriptionCodeFromCharge)
+          .in('status', ['pending', 'active'])
+          .maybeSingle()
+        if (error) throw error
+        pending = bySubscription
       }
 
-      const { data: pending } = query
-        ? await query.maybeSingle()
-        : { data: null }
+      const metadata = data.metadata ?? {}
+      const metadataMatches = pending &&
+        (!metadata.user_id || metadata.user_id === pending.user_id) &&
+        (!metadata.plan || metadata.plan === pending.plan)
 
-      const userId = typeof metadata.user_id === 'string' ? metadata.user_id : pending?.user_id
-      const plan = metadata.plan === 'pro' || metadata.plan === 'agency' ? metadata.plan : pending?.plan
-      if (userId && plan) {
-        await sb.from('billing_subscriptions').update({
+      // A signed Paystack event must still match a checkout record created by Novux.
+      if (pending && metadataMatches) {
+        const { error: billingUpdateError } = await sb.from('billing_subscriptions').update({
           status: 'active',
           customer_code: data.customer?.customer_code ?? null,
-          subscription_code: data.subscription?.subscription_code ?? null,
+          subscription_code: subscriptionCodeFromCharge ?? null,
           amount: typeof data.amount === 'number' ? data.amount : null,
           currency: typeof data.currency === 'string' ? data.currency : null,
           updated_at: new Date().toISOString(),
-        }).eq('user_id', userId).eq('plan', plan).eq('reference', pending?.reference ?? reference)
+        }).eq('id', pending.id)
+        if (billingUpdateError) throw billingUpdateError
 
-        await sb.from('profiles').update({ plan }).eq('id', userId)
+        const { error: profileUpdateError } = await sb.from('profiles').update({ plan: pending.plan }).eq('id', pending.user_id)
+        if (profileUpdateError) throw profileUpdateError
       }
     }
 
@@ -88,7 +101,7 @@ export async function POST(req: NextRequest) {
       const planCode = data.plan?.plan_code
       const { data: pending } = typeof email === 'string' && typeof planCode === 'string'
         ? await sb.from('billing_subscriptions').select('id, user_id, plan')
-            .eq('email', email.toLowerCase()).eq('plan_code', planCode).eq('status', 'pending')
+            .eq('email', email.toLowerCase()).eq('plan_code', planCode).in('status', ['pending', 'active'])
             .order('created_at', { ascending: false }).limit(1).maybeSingle()
         : { data: null }
 
@@ -122,7 +135,7 @@ export async function POST(req: NextRequest) {
         } else if (eventName === 'subscription.disable') {
           await sb.from('billing_subscriptions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', subscription.id)
           const { data: otherActive } = await sb.from('billing_subscriptions').select('plan')
-            .eq('user_id', subscription.user_id).eq('status', 'active').neq('id', subscription.id)
+            .eq('user_id', subscription.user_id).in('status', ['active', 'non-renewing']).neq('id', subscription.id)
             .order('created_at', { ascending: false }).limit(1).maybeSingle()
           await sb.from('profiles').update({ plan: otherActive?.plan ?? 'free' }).eq('id', subscription.user_id)
         } else if (eventName === 'invoice.update' && (data.status === 'success' || data.paid === true)) {
