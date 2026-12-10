@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { getAdminClient, requireUser, validateHtml, validateText } from '@/lib/server-auth'
+import { validateProjectPages } from '@/lib/projects/model'
 
 const supabase = getAdminClient()
 
@@ -11,11 +12,15 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await req.json().catch(() => null)
-  if (!body || !validateText(body.name, 120) || !validateHtml(body.html)) {
+  const pagesProvided = Array.isArray(body?.pages)
+  if (!body || !validateText(body.name, 120) ||
+    (pagesProvided ? !validateProjectPages(body.pages) : !validateHtml(body.html))) {
     return NextResponse.json({ error: 'Invalid project payload' }, { status: 400 })
   }
 
-  const { name, template, html, state, city, offering, targetCustomer, goal, brandFeel } = body
+  const { name, template, state, city, offering, targetCustomer, goal, brandFeel } = body
+  const pages = pagesProvided ? body.pages : []
+  const html = pagesProvided ? pages.find((page: { path: string }) => page.path === '/')?.html : body.html
   const preview_token = randomBytes(24).toString('hex')
   const preview_expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
@@ -24,6 +29,8 @@ export async function POST(req: NextRequest) {
     name: name.trim(),
     template: typeof template === 'string' ? template.slice(0, 80) : '',
     html,
+    pages,
+    site_settings: body.settings && typeof body.settings === 'object' ? body.settings : {},
     state: state && typeof state === 'object' ? state : {},
     city: typeof city === 'string' ? city.slice(0, 120) : '',
     offering: typeof offering === 'string' ? offering.slice(0, 1000) : '',
