@@ -100,7 +100,7 @@ function ReviewsPanel({ reviews }: { reviews: Review[] }) {
             <Stars rating={r.rating} />
           </div>
           <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.775rem', color: 'var(--muted)', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            "{r.text}"
+            &quot;{r.text}&quot;
           </p>
         </div>
       ))}
@@ -573,7 +573,7 @@ export default function LeadFinderPage() {
             <p style={{ fontFamily: 'var(--f-label)', fontSize: '4rem', color: 'var(--border2)', marginBottom: '1rem' }}>⌕</p>
             <p style={{ fontFamily: 'var(--f-display)', fontWeight: 700, fontSize: '1.25rem', letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Ready to find leads</p>
             <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.875rem' }}>
-              Enter a business type and city above. We'll pull real Google data including reviews.
+              Enter a business type and city above. We&apos;ll pull public business details, ratings and website information.
             </p>
           </div>
         )}
