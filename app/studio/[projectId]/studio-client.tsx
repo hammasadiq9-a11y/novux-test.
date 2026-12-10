@@ -10,7 +10,7 @@ type Submission = { id: string; submission_type: string; payload: Record<string,
 type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> }; submissions: Submission[] }
 
 function editablePreview(html: string) {
-  const bridge = '<script>document.designMode="on";window.addEventListener("message",function(event){if(event.data&&event.data.type==="novux:export-html"){parent.postMessage({type:"novux:visual-edit",html:document.documentElement.outerHTML},"*")}})</script>'
+  const bridge = '<script id="novux-editor-bridge">document.designMode="on";window.addEventListener("message",function(event){if(event.data&&event.data.type==="novux:export-html"){const bridge=document.getElementById("novux-editor-bridge");if(bridge)bridge.remove();parent.postMessage({type:"novux:visual-edit",html:document.documentElement.outerHTML},"*")}})</script>'
   return html.replace(/<\/body\s*>/i, bridge + '</body>')
 }
 
