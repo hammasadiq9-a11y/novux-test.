@@ -57,6 +57,10 @@ export async function POST(req: NextRequest) {
   if (!await rateLimit(`generate:${user.id}`, 6, 60_000)) {
     return NextResponse.json({ error: 'Too many generation requests. Please wait a minute.' }, { status: 429 })
   }
+  const dailyGenerationLimit = profile.plan === 'agency' ? 60 : profile.plan === 'pro' ? 30 : 3
+  if (profile.plan !== 'free' && !await rateLimit(`generate-daily:${user.id}`, dailyGenerationLimit, 24 * 60 * 60 * 1000)) {
+    return NextResponse.json({ error: `Your plan allows ${dailyGenerationLimit} website briefs per day. Try again tomorrow.` }, { status: 429 })
+  }
 
   const batchId = typeof body.batchId === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.batchId)
