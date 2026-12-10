@@ -25,6 +25,8 @@ export default function StudioClient({ projectId }: { projectId: string }) {
   const [activeId, setActiveId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deploying, setDeploying] = useState(false)
+  const [liveUrl, setLiveUrl] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editMode, setEditMode] = useState<'preview' | 'source'>('preview')
@@ -90,6 +92,35 @@ export default function StudioClient({ projectId }: { projectId: string }) {
     } finally { setSaving(false) }
   }
 
+  const publish = async () => {
+    setDeploying(true); setError(''); setNotice('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Please sign in again before publishing.')
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }
+      const saveResponse = await fetch('/api/projects/' + encodeURIComponent(projectId), {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ pages, settings: { siteName: projectName } }),
+      })
+      const saved = await saveResponse.json()
+      if (!saveResponse.ok) throw new Error(saved.error || 'Could not save pages before publishing.')
+      const response = await fetch('/api/deploy', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ projectId }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Publishing failed.')
+      setLiveUrl(data.url)
+      setNotice(data.warning || 'Your multi-page website has been published.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Publishing failed.')
+    } finally {
+      setDeploying(false)
+    }
+  }
+
   const addPage = () => {
     const title = window.prompt('Page name')
     if (!title?.trim()) return
@@ -112,10 +143,11 @@ export default function StudioClient({ projectId }: { projectId: string }) {
         <button onClick={() => setEditMode('source')} className={`rounded-lg px-3 py-2 text-sm ${editMode === 'source' ? 'bg-white text-black' : 'bg-white/10'}`}>HTML editor</button>
         {editMode === 'preview' && <button onClick={() => previewRef.current?.contentWindow?.postMessage({ type: 'novux:export-html' }, '*')} className="rounded-lg border border-white/15 px-3 py-2 text-sm">Apply visual edits</button>}
         <button onClick={save} disabled={saving} className="rounded-lg bg-lime-300 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">{saving ? 'Saving…' : 'Save changes'}</button>
+        <button onClick={publish} disabled={deploying || saving} className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">{deploying ? 'Publishing…' : 'Publish site'}</button>
       </div>
     </header>
     {error && <p role="alert" className="mx-5 mt-4 rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-    {notice && <p role="status" className="mx-5 mt-4 rounded-lg border border-lime-300/20 bg-lime-300/10 p-3 text-sm text-lime-200">{notice}</p>}
+    {liveUrl && <p className="mx-5 mt-3 text-sm text-white/70">Live website: <a href={liveUrl} target="_blank" rel="noreferrer" className="text-lime-200 underline">{liveUrl}</a></p>}\n    {notice && <p role="status" className="mx-5 mt-4 rounded-lg border border-lime-300/20 bg-lime-300/10 p-3 text-sm text-lime-200">{notice}</p>}
     <div className="grid min-h-[calc(100vh-80px)] grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="border-b border-white/10 p-4 md:border-b-0 md:border-r">
         <div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold uppercase tracking-wider text-white/40">Pages</h2><button onClick={addPage} className="rounded-md bg-white/10 px-2 py-1 text-xs">+ Add page</button></div>
