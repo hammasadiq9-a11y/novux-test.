@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to search for leads.' }, { status: 403 })
-  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) {
+  if (!await rateLimit(`leads:${user.id}`, 10, 60_000)) {
     return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
   }
 
