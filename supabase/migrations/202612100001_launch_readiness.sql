@@ -64,6 +64,7 @@ GRANT EXECUTE ON FUNCTION public.consume_api_rate_limit(text, integer, integer) 
 CREATE TABLE IF NOT EXISTS public.generation_batches (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   batch_id uuid NOT NULL,
+  variation_slots integer[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, batch_id)
 );
@@ -76,7 +77,8 @@ GRANT ALL ON public.generation_batches TO service_role;
 
 CREATE OR REPLACE FUNCTION public.reserve_generation_batch(
   p_user_id uuid,
-  p_batch_id uuid
+  p_batch_id uuid,
+  p_variation_index integer
 )
 RETURNS TABLE (allowed boolean, reason text)
 LANGUAGE plpgsql
@@ -86,12 +88,15 @@ AS $$
 DECLARE
   v_plan text;
   v_used integer;
+  v_slots integer[];
 BEGIN
-  IF p_user_id IS NULL OR p_batch_id IS NULL THEN
+  IF p_user_id IS NULL OR p_batch_id IS NULL OR p_variation_index NOT IN (1, 2) THEN
     RETURN QUERY SELECT false, 'invalid_request'::text;
     RETURN;
   END IF;
 
+  -- Serialize reservations for one account before checking either the batch
+  -- or the plan quota. This prevents parallel calls from racing the free cap.
   SELECT plan, COALESCE(generations_used, 0)
     INTO v_plan, v_used
     FROM public.profiles
@@ -108,12 +113,22 @@ BEGIN
     RETURN;
   END IF;
 
-  -- The two variation requests from one brief share a batch ID.
-  IF EXISTS (
-    SELECT 1 FROM public.generation_batches
+  SELECT variation_slots INTO v_slots
+    FROM public.generation_batches
     WHERE user_id = p_user_id AND batch_id = p_batch_id
-  ) THEN
-    RETURN QUERY SELECT true, 'already_reserved'::text;
+    FOR UPDATE;
+
+  IF FOUND THEN
+    IF p_variation_index = ANY(v_slots) OR cardinality(v_slots) >= 2 THEN
+      RETURN QUERY SELECT false, 'variation_already_reserved'::text;
+      RETURN;
+    END IF;
+
+    UPDATE public.generation_batches
+      SET variation_slots = array_append(v_slots, p_variation_index)
+      WHERE user_id = p_user_id AND batch_id = p_batch_id;
+
+    RETURN QUERY SELECT true, 'variation_reserved'::text;
     RETURN;
   END IF;
 
@@ -126,14 +141,13 @@ BEGIN
     SET generations_used = v_used + 1
     WHERE id = p_user_id;
 
-  INSERT INTO public.generation_batches (user_id, batch_id)
-    VALUES (p_user_id, p_batch_id);
+  INSERT INTO public.generation_batches (user_id, batch_id, variation_slots)
+    VALUES (p_user_id, p_batch_id, ARRAY[p_variation_index]);
 
   RETURN QUERY SELECT true, 'reserved'::text;
 END;
 $$;
-
-REVOKE ALL ON FUNCTION public.reserve_generation_batch(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.reserve_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_generation_batch(uuid, uuid) TO service_role;
 
 CREATE TABLE IF NOT EXISTS public.billing_subscriptions (
