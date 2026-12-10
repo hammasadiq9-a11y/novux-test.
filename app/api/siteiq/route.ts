@@ -451,19 +451,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => null)
-    const html = body?.html
     const projectId = body?.projectId
 
-    if (!validateHtml(html)) {
-      return NextResponse.json({ error: 'A valid HTML document is required (maximum 600 KB)' }, { status: 400 })
-    }
     if (typeof projectId !== 'string' || !projectId.trim()) {
       return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
     }
 
     const { data: ownedProject, error: ownershipError } = await sb
       .from('projects')
-      .select('id')
+      .select('id, html')
       .eq('id', projectId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -473,8 +469,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Could not verify project ownership' }, { status: 500 })
     }
     if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    if (!validateHtml(ownedProject.html)) {
+      return NextResponse.json({ error: 'The saved project HTML is invalid' }, { status: 409 })
+    }
 
-    const parsed     = parseHTML(html)
+    const parsed     = parseHTML(ownedProject.html)
     const categories = [
       buildSEO(parsed),
       buildPerformance(parsed),
