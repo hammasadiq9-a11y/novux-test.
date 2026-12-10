@@ -17,6 +17,9 @@ export async function POST(req: NextRequest) {
   const secret = process.env.PAYSTACK_SECRET_KEY
   if (!secret) return NextResponse.json({ error: 'Webhook is not configured.' }, { status: 503 })
 
+  const contentLength = Number(req.headers.get('content-length') ?? 0)
+  if (contentLength > 512_000) return NextResponse.json({ error: 'Webhook payload is too large.' }, { status: 413 })
+
   const rawBody = await req.text()
   const signature = req.headers.get('x-paystack-signature') ?? ''
   if (!validSignature(rawBody, signature, secret)) {
@@ -58,7 +61,7 @@ export async function POST(req: NextRequest) {
 
       if (reference) {
         const { data: byReference, error } = await sb.from('billing_subscriptions')
-          .select('id, user_id, plan, reference')
+          .select('id, user_id, plan, plan_code, reference')
           .eq('reference', reference)
           .in('status', ['pending', 'active'])
           .maybeSingle()
@@ -77,7 +80,8 @@ export async function POST(req: NextRequest) {
       const metadata = data.metadata ?? {}
       const metadataMatches = pending &&
         (!metadata.user_id || metadata.user_id === pending.user_id) &&
-        (!metadata.plan || metadata.plan === pending.plan)
+        (!metadata.plan || metadata.plan === pending.plan) &&
+        (!data.plan?.plan_code || data.plan.plan_code === pending.plan_code)
 
       // A signed Paystack event must still match a checkout record created by Novux.
       if (pending && metadataMatches) {
