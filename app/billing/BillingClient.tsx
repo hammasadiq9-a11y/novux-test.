@@ -95,6 +95,24 @@ export default function BillingClient({ reference }: { reference: string | null 
     }
   }
 
+  const managePaymentMethod = async () => {
+    setBusy('manage'); setError(''); setMessage('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Sign in again to manage billing.')
+      const response = await fetch('/api/billing/manage', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.url) throw new Error(data.error || 'Could not create a payment update link.')
+      window.location.assign(data.url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open payment management.')
+      setBusy(null)
+    }
+  }
+
   const cancel = async () => {
     if (!window.confirm('Cancel automatic renewal? Your current paid access will remain active until the billing period ends.')) return
     setBusy('cancel'); setError(''); setMessage('')
@@ -142,8 +160,13 @@ export default function BillingClient({ reference }: { reference: string | null 
           <p style={{ color: '#888', fontSize: 11, letterSpacing: 1.5 }}>CURRENT PLAN</p>
           <h2 style={{ fontSize: 28, margin: '8px 0' }}>{loading ? 'Loading…' : planLabels[plan] || plan}</h2>
           {subscriptions[0] && <p style={{ color: '#999', fontSize: 13 }}>{subscriptions[0].status.replace('-', ' ')} · {formatAmount(subscriptions[0])}{subscriptions[0].next_payment_date ? ` · Next payment ${new Date(subscriptions[0].next_payment_date).toLocaleDateString()}` : ''}</p>}
-          {subscriptions.some(item => ['active', 'attention'].includes(item.status) && item.plan !== 'free') && (
-            <button disabled={busy !== null} onClick={cancel} style={{ marginTop: 18, background: 'transparent', border: '1px solid #633', color: '#e9a2a2', padding: '10px 14px', borderRadius: 8, cursor: 'pointer' }}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel renewal'}</button>
+          {subscriptions.some(item => ['active', 'attention', 'non-renewing'].includes(item.status) && item.plan !== 'free') && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
+              <button disabled={busy !== null} onClick={managePaymentMethod} style={{ background: 'transparent', border: '1px solid #555', color: '#ddd', padding: '10px 14px', borderRadius: 8, cursor: 'pointer' }}>{busy === 'manage' ? 'Opening…' : 'Update payment method'}</button>
+              {subscriptions.some(item => ['active', 'attention'].includes(item.status) && item.plan !== 'free') && (
+                <button disabled={busy !== null} onClick={cancel} style={{ background: 'transparent', border: '1px solid #633', color: '#e9a2a2', padding: '10px 14px', borderRadius: 8, cursor: 'pointer' }}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel renewal'}</button>
+              )}
+            </div>
           )}
         </section>
 
