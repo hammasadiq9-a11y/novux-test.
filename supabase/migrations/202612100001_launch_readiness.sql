@@ -213,10 +213,12 @@ GRANT ALL ON public.billing_events TO service_role;
 -- Existing rows remain unchanged; new saves set a seven-day expiry in the API.
 
 
--- Release a failed generation reservation without consuming a quota slot.
+-- Release only the failed variation. A successful sibling variation keeps
+-- the shared brief reservation and its quota charge.
 CREATE OR REPLACE FUNCTION public.release_generation_batch(
   p_user_id uuid,
-  p_batch_id uuid
+  p_batch_id uuid,
+  p_variation_index integer
 )
 RETURNS boolean
 LANGUAGE plpgsql
@@ -224,9 +226,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $
 DECLARE
-  v_deleted integer;
+  v_slots integer[];
+  v_remaining integer[];
 BEGIN
-  IF p_user_id IS NULL OR p_batch_id IS NULL THEN
+  IF p_user_id IS NULL OR p_batch_id IS NULL OR p_variation_index NOT IN (1, 2) THEN
     RETURN false;
   END IF;
 
@@ -235,21 +238,36 @@ BEGIN
     RETURN false;
   END IF;
 
-  DELETE FROM public.generation_batches
-    WHERE user_id = p_user_id AND batch_id = p_batch_id;
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+  SELECT variation_slots INTO v_slots
+    FROM public.generation_batches
+    WHERE user_id = p_user_id AND batch_id = p_batch_id
+    FOR UPDATE;
+  IF NOT FOUND OR NOT (p_variation_index = ANY(v_slots)) THEN
+    RETURN false;
+  END IF;
 
-  IF v_deleted > 0 THEN
+  SELECT COALESCE(array_agg(slot), ARRAY[]::integer[])
+    INTO v_remaining
+    FROM unnest(v_slots) AS slot
+    WHERE slot <> p_variation_index;
+
+  IF cardinality(v_remaining) = 0 THEN
+    DELETE FROM public.generation_batches
+      WHERE user_id = p_user_id AND batch_id = p_batch_id;
     UPDATE public.profiles
       SET generations_used = GREATEST(COALESCE(generations_used, 0) - 1, 0)
       WHERE id = p_user_id;
+  ELSE
+    UPDATE public.generation_batches
+      SET variation_slots = v_remaining
+      WHERE user_id = p_user_id AND batch_id = p_batch_id;
   END IF;
 
-  RETURN v_deleted > 0;
+  RETURN true;
 END;
 $;
-REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid, integer) TO service_role;
 
 NOTIFY pgrst, 'reload schema';
 
