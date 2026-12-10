@@ -179,11 +179,9 @@ export default function AdminPage() {
   const [users,      setUsers]      = useState<User[]>([])
   const [projects,   setProjects]   = useState<Project[]>([])
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
+  const [sitesThisWeek, setSitesThisWeek] = useState(0)
   const [userSearch, setUserSearch] = useState('')
   const [siteSearch, setSiteSearch] = useState('')
-  const [now, setNow] = useState<number | null>(null)
-
-  useEffect(() => { setNow(Date.now()) }, [])
 
   // Auth guard
   useEffect(() => {
@@ -209,6 +207,8 @@ export default function AdminPage() {
       setUsers(payload.users ?? [])
       setProjects(payload.projects ?? [])
       setSubscriptions(payload.subscriptions ?? [])
+      const weekAgo = Date.now() - 7 * 86400000
+      setSitesThisWeek((payload.projects ?? []).filter((project: Project) => new Date(project.created_at).getTime() >= weekAgo).length)
 
       setLoading(false)
     }
@@ -261,7 +261,6 @@ export default function AdminPage() {
     catch { return `${currency} ${(amount / 100).toLocaleString()}` }
   }).join(' · ') || 'No confirmed subscription revenue yet'
   const bannedUsers   = users.filter(u => u.plan === 'banned').length
-  const sitesThisWeek = now === null ? 0 : projects.filter(p => now - new Date(p.created_at).getTime() < 7 * 86400000).length
 
   const filteredUsers = users.filter(u =>
     userSearch === '' || u.full_name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase())
