@@ -65,12 +65,6 @@ function Btn({ children, onClick, variant = 'accent', size = 'sm', disabled = fa
   )
 }
 
-const shimmer: React.CSSProperties = {
-  background: 'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.03) 75%)',
-  backgroundSize: '600px 100%',
-  animation: 'shimmer 1.6s ease infinite',
-}
-
 interface User {
   id:         string
   email:      string
@@ -165,15 +159,6 @@ function SiteRow({ project, onDelete }: { project: Project; onDelete: (id: strin
   )
 }
 
-// ─── Table header ─────────────────────────────────────────────────────────────
-function TableHead({ cols }: { cols: string[] }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: cols.map(() => '1fr').join(' '), gap: '1rem', padding: '0.625rem 1.5rem', backgroundColor: 'var(--surface2)', borderBottom: '1px solid var(--border)' }}>
-      {cols.map(c => <Label key={c}>{c.toUpperCase()}</Label>)}
-    </div>
-  )
-}
-
 // ─── Loading spinner ──────────────────────────────────────────────────────────
 const Spinner = () => (
   <div style={{ width: '36px', height: '36px', position: 'relative', margin: '4rem auto' }}>
@@ -196,6 +181,9 @@ export default function AdminPage() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
   const [userSearch, setUserSearch] = useState('')
   const [siteSearch, setSiteSearch] = useState('')
+  const [now, setNow] = useState<number | null>(null)
+
+  useEffect(() => { setNow(Date.now()) }, [])
 
   // Auth guard
   useEffect(() => {
@@ -273,7 +261,7 @@ export default function AdminPage() {
     catch { return `${currency} ${(amount / 100).toLocaleString()}` }
   }).join(' · ') || 'No confirmed subscription revenue yet'
   const bannedUsers   = users.filter(u => u.plan === 'banned').length
-  const sitesThisWeek = projects.filter(p => Date.now() - new Date(p.created_at).getTime() < 7 * 86400000).length
+  const sitesThisWeek = now === null ? 0 : projects.filter(p => now - new Date(p.created_at).getTime() < 7 * 86400000).length
 
   const filteredUsers = users.filter(u =>
     userSearch === '' || u.full_name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase())
