@@ -196,6 +196,7 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: {
             maxOutputTokens: 32768,
+            responseMimeType: 'application/json',
             temperature: 0.75,
             thinkingConfig: { thinkingBudget: 1024 },
           },
