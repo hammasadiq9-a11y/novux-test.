@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
     if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
     if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to deploy websites.' }, { status: 403 })
-    if (!rateLimit(`deploy:${user.id}`, 5, 60_000)) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
+    if (!await rateLimit(`deploy:${user.id}`, 5, 60_000)) return NextResponse.json({ error: 'Too many deployment requests' }, { status: 429 })
     const body = await req.json().catch(() => null)
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
