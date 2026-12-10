@@ -62,10 +62,11 @@ export async function POST(req: NextRequest) {
     /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.batchId)
       ? body.batchId
       : randomUUID()
+  const variationIndex = body.variationIndex === 2 ? 2 : 1
 
   let reservation: { allowed: boolean; reason: string }
   try {
-    reservation = await reserveGeneration(user.id, batchId)
+    reservation = await reserveGeneration(user.id, batchId, variationIndex)
   } catch {
     return NextResponse.json({ error: 'Could not verify your generation allowance. Please try again.' }, { status: 503 })
   }
