@@ -340,7 +340,7 @@ function DeployModal({ businessName, html, projectId, onClose }: {
         {state === 'idle' && (
           <>
             <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.85rem', color: 'var(--muted)', lineHeight: 1.7, marginBottom: '1.5rem' }}>
-              Your site will be deployed to Cloudflare's global edge network and be live in under 30 seconds at:
+              Your site will be deployed to Cloudflare&apos;s global edge network and be live in under 30 seconds at:
               <br /><span style={{ color: 'var(--text)', fontWeight: 600 }}>{slug}.pages.dev</span>
             </p>
             <Btn variant="accent" fullWidth onClick={deploy}>▲ Deploy now</Btn>
@@ -355,7 +355,7 @@ function DeployModal({ businessName, html, projectId, onClose }: {
               <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', borderTop: '1.5px solid var(--accent)', borderRight: '1.5px solid transparent', borderBottom: '1.5px solid transparent', borderLeft: '1.5px solid transparent', animation: 'spin 1s linear infinite' }} />
             </div>
             <p style={{ fontFamily: 'var(--f-display)', fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.02em', marginBottom: '0.5rem' }}>Deploying…</p>
-            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.8rem', color: 'var(--muted)' }}>Uploading to Cloudflare's edge network</p>
+            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.8rem', color: 'var(--muted)' }}>Uploading to Cloudflare&apos;s edge network</p>
           </div>
         )}
 
@@ -487,9 +487,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
 
   const slug = businessName.toLowerCase().replace(/\s+/g, '')
 
-  const DevBtn = ({ icon, d, active }: { icon: string; d: Device; active: boolean }) => (
+  const deviceButton = (icon: string, d: Device) => (
     <button onClick={() => setDevice(d)}
-      style={{ width: '32px', height: '32px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', backgroundColor: active ? 'var(--accent-dim)' : 'transparent', color: active ? 'var(--accent)' : 'var(--muted)', transition: 'all 150ms', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ width: '32px', height: '32px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontSize: '0.85rem', backgroundColor: device === d ? 'var(--accent-dim)' : 'transparent', color: device === d ? 'var(--accent)' : 'var(--muted)', transition: 'all 150ms', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       {icon}
     </button>
   )
@@ -512,9 +512,9 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
             <span style={{ fontFamily: 'var(--f-label)', fontSize: '0.65rem', letterSpacing: '0.08em', color: 'var(--accent)', backgroundColor: 'var(--accent-dim)', border: '1px solid var(--accent-mid)', padding: '0.15rem 0.5rem', borderRadius: '4px', flexShrink: 0 }}>{template.toUpperCase()}</span>
           </div>
           <div style={{ display: 'flex', gap: '2px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '3px' }}>
-            <DevBtn icon="🖥" d="desktop" active={device === 'desktop'} />
-            <DevBtn icon="⬜" d="tablet"  active={device === 'tablet'}  />
-            <DevBtn icon="📱" d="mobile"  active={device === 'mobile'}  />
+            {deviceButton('🖥', 'desktop')}
+            {deviceButton('⬜', 'tablet')}
+            {deviceButton('📱', 'mobile')}
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Btn variant="ghost" size="sm" onClick={onReset}>↺ Rebuild</Btn>
@@ -687,9 +687,9 @@ export default function BuilderPage() {
         setErrorMessage('')
       }
       setStep(8)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err); setIsError(true); setStep(6)
-      if (err?.message) setErrorMessage(err.message)
+      if (err instanceof Error && err.message) setErrorMessage(err.message)
     }
   }
 
@@ -746,7 +746,7 @@ export default function BuilderPage() {
             <div>
               <Label style={{ display: 'block', marginBottom: '1rem' }}>BUSINESS NAME</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What's your<br />business called?</h2>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s your<br />business called?</h2>
               <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>This appears throughout your website — headers, footers, metadata.</p>
             </div>
             <Input autoFocus value={businessName} onChange={setBusinessName} onKeyDown={e => e.key === 'Enter' && businessName && setStep(2)} placeholder="e.g. Nova Studio, John's Bakery, Pulse Agency…" />
@@ -791,7 +791,7 @@ export default function BuilderPage() {
             <div>
               <Label style={{ display: 'block', marginBottom: '1rem' }}>TARGET CUSTOMER</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Who's your<br />customer?</h2>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Who&apos;s your<br />customer?</h2>
               <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>The AI tailors every design decision and line of copy to them.</p>
             </div>
             <Input autoFocus value={targetCustomer} onChange={setTargetCustomer} onKeyDown={e => e.key === 'Enter' && targetCustomer && setStep(5)} placeholder="e.g. Young professionals aged 25–40 looking for premium grooming…" />
@@ -807,7 +807,7 @@ export default function BuilderPage() {
             <div>
               <Label style={{ display: 'block', marginBottom: '1rem' }}>PRIMARY GOAL</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What's the<br />main goal?</h2>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s the<br />main goal?</h2>
               <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Shapes the layout, call-to-actions, and copywriting structure.</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
@@ -830,7 +830,7 @@ export default function BuilderPage() {
             <div>
               <Label style={{ display: 'block', marginBottom: '1rem' }}>BRAND FEEL</Label>
               <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What's your<br />brand feel?</h2>
+              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s your<br />brand feel?</h2>
               <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Sets the visual tone — typography, color palette, motion style.</p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
