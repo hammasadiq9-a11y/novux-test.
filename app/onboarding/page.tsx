@@ -91,7 +91,6 @@ export default function OnboardingPage() {
 
   const handleFinish = async () => {
     setSaving(true)
-    const { data: { session } } = await supabase.auth.getSession()
     // Do not modify subscription data during onboarding.
     // Existing plan assignments must remain unchanged.
     router.push('/dashboard')
@@ -194,7 +193,7 @@ export default function OnboardingPage() {
               Your dashboard is ready. Build your first site in under 2 minutes.
             </p>
             <div style={{ backgroundColor: '#1a1a1a', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '14px', padding: '1.25rem', marginBottom: '2rem', textAlign: 'left' }}>
-              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginBottom: '0.875rem' }}>What's waiting for you</p>
+              <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.72rem', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)', marginBottom: '0.875rem' }}>What&apos;s waiting for you</p>
               {[
                 '✦ AI site generator — 2 unique variations per brief',
                 '🔍 Lead Finder — find businesses with no website',
