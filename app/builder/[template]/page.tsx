@@ -272,18 +272,41 @@ function DeployModal({ businessName, html, projectId, onClose }: {
   const deploy = async () => {
     setState('deploying')
     try {
+      if (!projectId) throw new Error('Save this project before deploying.')
+
       const { data: { session } } = await supabase.auth.getSession()
-      const res  = await fetch('/api/deploy', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}) },
-        body:    JSON.stringify({ html, businessName, projectId }),
+      if (!session?.access_token) throw new Error('Your session has expired. Sign in again.')
+
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`,
+      }
+
+      // Persist the latest editor contents first. The deploy API then reads
+      // the saved HTML from the authenticated owner's project record.
+      const saveRes = await fetch('/api/projects/save', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ projectId, html }),
+      })
+      const saveData = await saveRes.json().catch(() => ({}))
+      if (!saveRes.ok) throw new Error(saveData.error || 'Could not save the latest website before deployment.')
+
+      const res = await fetch('/api/deploy', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ projectId }),
       })
       const data = await res.json()
-      if (!res.ok) { setErrMsg(data.details ? `${data.error ?? 'Deployment failed'}: ${data.details}` : (data.error ?? 'Deployment failed')); setState('error'); return }
+      if (!res.ok) {
+        setErrMsg(data.details ? `${data.error ?? 'Deployment failed'}: ${data.details}` : (data.error ?? 'Deployment failed'))
+        setState('error')
+        return
+      }
       setLiveUrl(data.url)
       setState('success')
-    } catch {
-      setErrMsg('Request failed. Check your connection.')
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Request failed. Check your connection.')
       setState('error')
     }
   }
@@ -423,7 +446,25 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
       if (data.updatedCode) {
         setCurrentCode(data.updatedCode)
         setRevHistory(p => [...p, { role: 'user', content: msg }, { role: 'assistant', content: data.updatedCode }])
-        setChatLog(p => [...p, { from: 'ai', text: '✓ Done — preview updated.' }])
+
+        // Keep the shareable preview in sync with the live editor.
+        if (projectId && session?.access_token) {
+          const saveRes = await fetch('/api/projects/save', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: JSON.stringify({ projectId, html: data.updatedCode }),
+          })
+          if (!saveRes.ok) {
+            setChatLog(p => [...p, { from: 'ai', text: 'Preview updated, but the saved copy could not be refreshed. Deployment will attempt to save it again.' }])
+          } else {
+            setChatLog(p => [...p, { from: 'ai', text: '✓ Done — preview and saved project updated.' }])
+          }
+        } else {
+          setChatLog(p => [...p, { from: 'ai', text: 'Preview updated, but your project could not be saved. Sign in again before sharing or deploying.' }])
+        }
       } else {
         setChatLog(p => [...p, { from: 'ai', text: 'Something went wrong. Try again.' }])
       }
