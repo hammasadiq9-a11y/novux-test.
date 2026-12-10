@@ -99,10 +99,10 @@ export async function POST(req: NextRequest) {
       if (pending && metadataMatches) {
         const { error: billingUpdateError } = await sb.from('billing_subscriptions').update({
           status: 'active',
-          customer_code: typeof customer.customer_code === 'string' ? customer.customer_code : null,
-          subscription_code: subscriptionCode,
-          amount: typeof data.amount === 'number' ? data.amount : null,
-          currency: typeof data.currency === 'string' ? data.currency : null,
+          customer_code: typeof customer.customer_code === 'string' ? customer.customer_code : undefined,
+          subscription_code: subscriptionCode ?? undefined,
+          amount: typeof data.amount === 'number' ? data.amount : undefined,
+          currency: typeof data.currency === 'string' ? data.currency : undefined,
           updated_at: new Date().toISOString(),
         }).eq('id', pending.id)
         if (billingUpdateError) throw billingUpdateError
