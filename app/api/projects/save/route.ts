@@ -5,6 +5,8 @@ import { getAdminClient, requireUser, validateHtml, validateText } from '@/lib/s
 const supabase = getAdminClient()
 
 export async function POST(req: NextRequest) {
+  const contentLength = Number(req.headers.get('content-length') ?? 0)
+  if (contentLength > 620_000) return NextResponse.json({ error: 'Project payload is too large' }, { status: 413 })
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -15,6 +17,7 @@ export async function POST(req: NextRequest) {
 
   const { name, template, html, state, city, offering, targetCustomer, goal, brandFeel } = body
   const preview_token = randomBytes(24).toString('hex')
+  const preview_expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
   const { data, error } = await supabase.from('projects').insert({
     user_id: user.id,
@@ -29,6 +32,7 @@ export async function POST(req: NextRequest) {
     brand_feel: typeof brandFeel === 'string' ? brandFeel.slice(0, 200) : '',
     project_status: 'draft',
     preview_token,
+    preview_expires_at,
   }).select().single()
 
   if (error) {
@@ -45,4 +49,39 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ project: data })
+}
+
+export async function PATCH(req: NextRequest) {
+  const contentLength = Number(req.headers.get('content-length') ?? 0)
+  if (contentLength > 620_000) return NextResponse.json({ error: 'Project payload is too large' }, { status: 413 })
+  const user = await requireUser(req)
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const body = await req.json().catch(() => null)
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    typeof body.projectId !== 'string' ||
+    !body.projectId.trim() ||
+    !validateHtml(body.html)
+  ) {
+    return NextResponse.json({ error: 'A valid projectId and complete HTML are required' }, { status: 400 })
+  }
+
+  const { data, error } = await supabase
+    .from('projects')
+    .update({ html: body.html, preview_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() })
+    .eq('id', body.projectId)
+    .eq('user_id', user.id)
+    .select('id')
+    .maybeSingle()
+
+  if (error) {
+    console.error('Project update failed:', error)
+    return NextResponse.json({ error: 'Failed to update project' }, { status: 500 })
+  }
+
+  if (!data) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+
+  return NextResponse.json({ ok: true })
 }

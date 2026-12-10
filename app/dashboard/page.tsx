@@ -648,6 +648,7 @@ useEffect(() => {
         </span>
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
           <Btn variant="ghost" size="sm" onClick={() => router.push('/lead-finder')}>✦ Lead Finder</Btn>
+          <Btn variant="ghost" size="sm" onClick={() => router.push('/billing')}>Billing</Btn>
           {isAdmin && <Btn variant="ghost" size="sm" onClick={() => router.push('/admin')}>⚡ Admin</Btn>}
           <Btn variant="ghost" size="sm" onClick={async () => { await supabase.auth.signOut(); router.push('/auth/login') }}>Sign out</Btn>
           <Btn variant="accent" size="sm" onClick={() => router.push('/templates')}>+ New site</Btn>

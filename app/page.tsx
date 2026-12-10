@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -47,7 +48,7 @@ export default function LandingPage() {
   return (
     <main ref={root} className="nx-site">
       <nav className="nx-nav">
-        <a className="nx-brand" href="/" aria-label="Novux home"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></a>
+        <Link className="nx-brand" href="/" aria-label="Novux home"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></Link>
         <div className="nx-nav-links">
           <a href="#how-it-works">How it works</a>
           <a href="#capabilities">Capabilities</a>
@@ -92,7 +93,7 @@ export default function LandingPage() {
           <div className="nx-floating-card nx-floating-code"><span className="nx-code-icon">{'{ }'}</span><div><b>Real code, yours to keep</b><small>HTML · CSS · JavaScript</small></div></div>
           <div className="nx-art-index">N / 01 <span>CREATE WITHOUT LIMITS</span></div>
         </div>
-        <div className="nx-hero-bottom"><span>BUILT FOR WHAT'S NEXT</span><span>IDEA <b>→</b> WEBSITE <b>→</b> WORLD</span></div>
+        <div className="nx-hero-bottom"><span>BUILT FOR WHAT&apos;S NEXT</span><span>IDEA <b>→</b> WEBSITE <b>→</b> WORLD</span></div>
       </section>
 
       <section className="nx-marquee" aria-label="Novux capabilities"><div className="nx-marquee-track">{['DESIGN WITH INTENTION','BUILD WITH AI','OWN YOUR CODE','MOVE AT YOUR SPEED','DESIGN WITH INTENTION','BUILD WITH AI','OWN YOUR CODE','MOVE AT YOUR SPEED'].map((item, i) => <span key={i}>{item}<i>✳</i></span>)}</div></section>
@@ -101,7 +102,7 @@ export default function LandingPage() {
         <div className="nx-section-label" data-nx-reveal><span>01 / THE NOVUX APPROACH</span><span>LESS FRICTION. MORE MAKING.</span></div>
         <div className="nx-intro-grid">
           <h2 data-nx-reveal>Not another<br />drag-and-drop.<br /><span className="nx-serif">A head start.</span></h2>
-          <div className="nx-intro-copy" data-nx-reveal><p>Great websites shouldn't require a huge team, weeks of back-and-forth, or a platform that holds your work hostage.</p><p>Novux helps you move from an idea to a thoughtful first version, then gives you room to make it your own.</p><a href="/templates" className="nx-underlined-link">Explore the templates <Arrow diagonal /></a></div>
+          <div className="nx-intro-copy" data-nx-reveal><p>Great websites shouldn&apos;t require a huge team, weeks of back-and-forth, or a platform that holds your work hostage.</p><p>Novux helps you move from an idea to a thoughtful first version, then gives you room to make it your own.</p><a href="/templates" className="nx-underlined-link">Explore the templates <Arrow diagonal /></a></div>
         </div>
         <div className="nx-feature-grid">{features.map((f) => <article className="nx-feature-card" key={f.n} data-nx-reveal><div className="nx-feature-top"><span>{f.n} / 03</span><span className="nx-feature-symbol">{f.n === '01' ? '↗' : f.n === '02' ? '✳' : '⌕'}</span></div><div className="nx-feature-tag">{f.tag}</div><h3>{f.title}</h3><p>{f.copy}</p><span className="nx-feature-line" /></article>)}</div>
       </section>
@@ -117,14 +118,14 @@ export default function LandingPage() {
         <div className="nx-pricing-heading" data-nx-reveal><h2>Big ideas.<br /><span className="nx-serif">Room to grow.</span></h2><p>Start exploring, find your flow, and choose the plan that fits your work. Check the current plan details in your account before upgrading.</p></div>
         <div className="nx-pricing-grid">
           <article className="nx-price-card" data-nx-reveal><span className="nx-plan-kicker">FOR THE CURIOUS</span><h3>Starter</h3><p>Find your footing and bring your first idea to life.</p><div className="nx-price">Free <small>to start</small></div><ul><li>Explore website generation</li><li>Preview your project</li><li>Download available output</li></ul><button className="nx-button nx-button-outline" onClick={() => router.push('/templates')}>Start exploring <Arrow diagonal /></button></article>
-          <article className="nx-price-card nx-price-featured" data-nx-reveal><span className="nx-plan-kicker">FOR PEOPLE IN MOTION</span><div className="nx-price-badge">MOST AMBITIOUS</div><h3>Pro</h3><p>For builders turning good ideas into real work.</p><div className="nx-price">$49 <small>/ month*</small></div><ul><li>More room to create</li><li>AI-assisted revisions</li><li>Deployment features, where configured</li></ul><button className="nx-button nx-button-light" onClick={() => router.push('/auth')}>Get started <Arrow diagonal /></button><small className="nx-price-note">*Displayed pricing should be confirmed against the active billing setup.</small></article>
-          <article className="nx-price-card" data-nx-reveal><span className="nx-plan-kicker">FOR TEAMS & STUDIOS</span><h3>Agency</h3><p>Keep client work organised as your studio grows.</p><div className="nx-price">$99 <small>/ month*</small></div><ul><li>Client project workflow</li><li>Preview and feedback flow</li><li>Advanced tools, where configured</li></ul><button className="nx-button nx-button-outline" onClick={() => router.push('/auth')}>Explore agency <Arrow diagonal /></button></article>
+          <article className="nx-price-card nx-price-featured" data-nx-reveal><span className="nx-plan-kicker">FOR PEOPLE IN MOTION</span><div className="nx-price-badge">MOST AMBITIOUS</div><h3>Pro</h3><p>For builders turning good ideas into real work.</p><div className="nx-price">{process.env.NEXT_PUBLIC_PRO_PRICE_LABEL || "Monthly plan"}</div><ul><li>Up to 30 website briefs per day</li><li>AI-assisted revisions</li><li>Publish to Cloudflare Pages</li></ul><button className="nx-button nx-button-light" onClick={() => router.push('/billing')}>Choose Pro <Arrow diagonal /></button></article>
+          <article className="nx-price-card" data-nx-reveal><span className="nx-plan-kicker">FOR TEAMS & STUDIOS</span><h3>Agency</h3><p>Keep client work organised as your studio grows.</p><div className="nx-price">{process.env.NEXT_PUBLIC_AGENCY_PRICE_LABEL || "Monthly plan"}</div><ul><li>Up to 60 website briefs per day</li><li>Everything in Pro</li><li>Higher-volume client production</li></ul><button className="nx-button nx-button-outline" onClick={() => router.push('/billing')}>Choose Agency <Arrow diagonal /></button></article>
         </div>
       </section>
 
-      <section className="nx-final-cta"><div className="nx-cta-orb" /><div className="nx-final-content" data-nx-reveal><span className="nx-final-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make something<br /><span className="nx-serif">worth seeing.</span></h2><p>You bring the idea. Novux helps you give it a place on the web.</p><button className="nx-button nx-button-light" onClick={() => router.push('/templates')}>Let's build something <Arrow diagonal /></button></div><div className="nx-cta-side-note">IDEAS ARE<br />MEANT TO SHIP.</div></section>
+      <section className="nx-final-cta"><div className="nx-cta-orb" /><div className="nx-final-content" data-nx-reveal><span className="nx-final-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make something<br /><span className="nx-serif">worth seeing.</span></h2><p>You bring the idea. Novux helps you give it a place on the web.</p><button className="nx-button nx-button-light" onClick={() => router.push('/templates')}>Let&apos;s build something <Arrow diagonal /></button></div><div className="nx-cta-side-note">IDEAS ARE<br />MEANT TO SHIP.</div></section>
 
-      <footer className="nx-footer"><a className="nx-brand nx-brand-footer" href="/"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></a><span>THE NEXT VERSION STARTS WITH YOU.</span><div><a href="/templates">Templates</a><a href="/auth">Sign in</a><a href="/lead-finder">Lead Finder</a></div><span>© {new Date().getFullYear()} NOVUX</span></footer>
+      <footer className="nx-footer"><Link className="nx-brand nx-brand-footer" href="/"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></Link><span>THE NEXT VERSION STARTS WITH YOU.</span><div><a href="/templates">Templates</a><a href="/auth">Sign in</a><a href="/lead-finder">Lead Finder</a></div><span>© {new Date().getFullYear()} NOVUX</span></footer>
     </main>
   )
 }

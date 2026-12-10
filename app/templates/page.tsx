@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, Suspense } from 'react'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -65,7 +65,7 @@ const Label = ({ children, style }: { children: React.ReactNode; style?: React.C
 
 function TemplateCard({ template, prefill, cardIndex }: {
   template: typeof templates[0]
-  prefill: { business_name: string; city: string; reviews: string }
+  prefill: { business_name: string; city: string }
   cardIndex: number
 }) {
   const ref    = useRef<HTMLDivElement>(null)
@@ -90,7 +90,6 @@ function TemplateCard({ template, prefill, cardIndex }: {
     const params = new URLSearchParams()
     if (prefill.business_name) params.set('business_name', prefill.business_name)
     if (prefill.city)          params.set('city',          prefill.city)
-    if (prefill.reviews)       params.set('reviews',       prefill.reviews)
     const q = params.toString()
     router.push(`/builder/${template.id}${q ? `?${q}` : ''}`)
   }
@@ -215,7 +214,6 @@ function TemplatesPage() {
   const prefill = {
     business_name: searchParams.get('business_name') ?? '',
     city:          searchParams.get('city')          ?? '',
-    reviews:       searchParams.get('reviews')       ?? '',
   }
   const fromLeadFinder = !!prefill.business_name
 
@@ -337,7 +335,7 @@ function TemplatesPage() {
         ) : (
           <div style={{ padding: '6rem 0', textAlign: 'center' }}>
             <p style={{ fontFamily: 'var(--f-label)', fontSize: '4rem', color: 'var(--border2)', marginBottom: '1rem' }}>∅</p>
-            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.9rem', color: 'var(--muted)' }}>No templates match "{search}".</p>
+            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.9rem', color: 'var(--muted)' }}>No templates match &quot;{search}&quot;.</p>
           </div>
         )}
       </main>

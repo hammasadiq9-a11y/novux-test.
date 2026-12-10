@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, rateLimit } from '@/lib/server-auth'
 
-type GoogleReview = {
-  authorAttribution?: { displayName?: string }
-  rating?: number
-  text?: { text?: string }
-  publishTime?: string
-}
-
 type GooglePlace = {
   id?: string
   displayName?: { text?: string }
@@ -18,12 +11,12 @@ type GooglePlace = {
   websiteUri?: string
   rating?: number
   userRatingCount?: number
-  reviews?: GoogleReview[]
 }
 
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user.email || !user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email before using Lead Finder.' }, { status: 403 })
   const { data: profile, error: profileError } = await getAdminClient()
     .from('profiles')
     .select('plan')
@@ -32,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
   if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to search for leads.' }, { status: 403 })
-  if (!rateLimit(`leads:${user.id}`, 10, 60_000)) {
+  if (!await rateLimit(`leads:${user.id}`, 10, 60_000)) {
     return NextResponse.json({ error: 'Too many searches' }, { status: 429 })
   }
 
@@ -61,10 +54,6 @@ export async function POST(req: NextRequest) {
           'places.nationalPhoneNumber',
           'places.rating',
           'places.userRatingCount',
-          'places.reviews.authorAttribution.displayName',
-          'places.reviews.rating',
-          'places.reviews.text',
-          'places.reviews.publishTime',
         ].join(','),
       },
       body: JSON.stringify({ textQuery: `${query} in ${location}`, pageSize: 10 }),
@@ -81,13 +70,6 @@ export async function POST(req: NextRequest) {
       .filter(place => place.id && place.displayName?.text)
       .map(place => {
         const placeId = place.id as string
-        const reviews = (place.reviews ?? []).map(review => ({
-          author: review.authorAttribution?.displayName ?? 'Google user',
-          rating: typeof review.rating === 'number' ? review.rating : 0,
-          text: review.text?.text ?? '',
-          time: review.publishTime ? Math.floor(Date.parse(review.publishTime) / 1000) : 0,
-        })).filter(review => review.text)
-
         return {
           id: placeId,
           place_id: placeId,
@@ -101,7 +83,7 @@ export async function POST(req: NextRequest) {
           google_maps_url: `https://www.google.com/maps/search/?api=1&query_place_id=${encodeURIComponent(placeId)}`,
           has_website: Boolean(place.websiteUri),
           lead_status: 'new',
-          reviews,
+          reviews: [],
         }
       })
 

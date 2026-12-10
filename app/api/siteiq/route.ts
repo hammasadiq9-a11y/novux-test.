@@ -432,6 +432,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req)
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user.email || !user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email before using SiteIQ.' }, { status: 403 })
     const sb = getAdminClient()
     const { data: profile, error: profileError } = await sb
       .from('profiles')
@@ -441,7 +442,7 @@ export async function POST(req: NextRequest) {
     if (profileError) return NextResponse.json({ error: 'Could not verify account status' }, { status: 500 })
     if (!profile) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
     if (profile.plan === 'banned') return NextResponse.json({ error: 'This account is not allowed to use SiteIQ.' }, { status: 403 })
-    if (!rateLimit(`siteiq:${user.id}`, 10, 60_000)) {
+    if (!await rateLimit(`siteiq:${user.id}`, 10, 60_000)) {
       return NextResponse.json({ error: 'Too many SiteIQ requests. Try again shortly.' }, { status: 429 })
     }
 
@@ -451,19 +452,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => null)
-    const html = body?.html
     const projectId = body?.projectId
 
-    if (!validateHtml(html)) {
-      return NextResponse.json({ error: 'A valid HTML document is required (maximum 600 KB)' }, { status: 400 })
-    }
     if (typeof projectId !== 'string' || !projectId.trim()) {
       return NextResponse.json({ error: 'A valid projectId is required' }, { status: 400 })
     }
 
     const { data: ownedProject, error: ownershipError } = await sb
       .from('projects')
-      .select('id')
+      .select('id, html')
       .eq('id', projectId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -473,8 +470,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Could not verify project ownership' }, { status: 500 })
     }
     if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    if (!validateHtml(ownedProject.html)) {
+      return NextResponse.json({ error: 'The saved project HTML is invalid' }, { status: 409 })
+    }
 
-    const parsed     = parseHTML(html)
+    const parsed     = parseHTML(ownedProject.html)
     const categories = [
       buildSEO(parsed),
       buildPerformance(parsed),

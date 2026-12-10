@@ -30,7 +30,9 @@ export function validateHtml(html: unknown, max = 600_000): html is string {
     html.length > 0 &&
     html.length <= max &&
     /<html[\s>]/i.test(html) &&
-    /<body[\s>]/i.test(html)
+    /<body[\s>]/i.test(html) &&
+    /<\/body\s*>/i.test(html) &&
+    /<\/html\s*>/i.test(html)
 }
 
 export function validateText(value: unknown, max: number): value is string {
@@ -43,15 +45,46 @@ export async function requireAdmin(req: NextRequest): Promise<User | null> {
   return user && adminId && user.id === adminId ? user : null
 }
 
-const rateBuckets = new Map<string, { count: number; reset: number }>()
-export function rateLimit(key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now()
-  const current = rateBuckets.get(key)
-  if (!current || current.reset <= now) {
-    rateBuckets.set(key, { count: 1, reset: now + windowMs })
-    return true
+/**
+ * A database-backed fixed-window limiter. Unlike an in-memory Map, this is
+ * shared by every Vercel serverless instance. It fails closed if the RPC is
+ * unavailable so provider-backed endpoints do not silently become unlimited.
+ */
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
+  const { data, error } = await admin.rpc('consume_api_rate_limit', {
+    p_key: key,
+    p_limit: limit,
+    p_window_seconds: Math.max(1, Math.ceil(windowMs / 1000)),
+  })
+
+  if (error) {
+    console.error('Persistent rate limiter failed:', error)
+    return false
   }
-  if (current.count >= limit) return false
-  current.count += 1
-  return true
+
+  return data === true
+}
+
+/**
+ * Reserves one free-generation credit per brief. Both parallel variation
+ * requests share a batch ID, so they consume one credit, not two. The SQL
+ * function locks the profile row to make the limit race-safe.
+ */
+export async function reserveGeneration(userId: string, batchId: string, variationIndex: number): Promise<{ allowed: boolean; reason: string }> {
+  const { data, error } = await admin.rpc('reserve_generation_batch', {
+    p_user_id: userId,
+    p_batch_id: batchId,
+    p_variation_index: variationIndex,
+  })
+
+  if (error) {
+    console.error('Generation reservation failed:', error)
+    throw new Error('Could not verify generation allowance. Please try again.')
+  }
+
+  const result = Array.isArray(data) ? data[0] : data
+  return {
+    allowed: result?.allowed === true,
+    reason: typeof result?.reason === 'string' ? result.reason : 'unknown',
+  }
 }
