@@ -53,6 +53,7 @@ export default function ResetPasswordPage() {
 
   const handleReset = async () => {
     setError(''); setSuccess('')
+    if (!validSession) { setError('Open the password reset link from your email before choosing a new password.'); return }
     if (!password || !confirm) { setError('Please fill in both fields.'); return }
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return }
     if (password !== confirm) { setError('Passwords do not match.'); return }
@@ -134,7 +135,7 @@ export default function ResetPasswordPage() {
           </div>
         )}
 
-        <button ref={btnRef} onClick={handleReset} disabled={loading}
+        <button ref={btnRef} onClick={handleReset} disabled={loading || !validSession}
           onMouseMove={onBtnMove} onMouseEnter={onBtnEnter} onMouseLeave={onBtnLeave}
           style={{ width: '100%', padding: '0.9375rem', backgroundColor: loading ? 'rgba(200,255,0,0.5)' : '#C8FF00', color: '#000000', border: 'none', borderRadius: '10px', fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: '0.9375rem', cursor: loading ? 'not-allowed' : 'pointer', transition: 'box-shadow 250ms, background-color 200ms', letterSpacing: '-0.01em', willChange: 'transform' }}>
           {loading ? 'Updating…' : 'Update Password →'}
