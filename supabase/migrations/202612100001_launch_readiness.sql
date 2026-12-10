@@ -211,6 +211,46 @@ GRANT ALL ON public.billing_events TO service_role;
 
 -- Existing preview routes already enforce this timestamp when it is present.
 -- Existing rows remain unchanged; new saves set a seven-day expiry in the API.
+
+
+-- Release a failed generation reservation without consuming a quota slot.
+CREATE OR REPLACE FUNCTION public.release_generation_batch(
+  p_user_id uuid,
+  p_batch_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_deleted integer;
+BEGIN
+  IF p_user_id IS NULL OR p_batch_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  PERFORM 1 FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  DELETE FROM public.generation_batches
+    WHERE user_id = p_user_id AND batch_id = p_batch_id;
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
+
+  IF v_deleted > 0 THEN
+    UPDATE public.profiles
+      SET generations_used = GREATEST(COALESCE(generations_used, 0) - 1, 0)
+      WHERE id = p_user_id;
+  END IF;
+
+  RETURN v_deleted > 0;
+END;
+$;
+REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
 
 ALTER TABLE public.billing_subscriptions
