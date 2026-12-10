@@ -642,7 +642,7 @@ export default function BuilderPage() {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => { gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }) }, [])
 
-  const generateOne = async (batchId: string): Promise<{ html: string; state: object }> => {
+  const generateOne = async (batchId: string, variationIndex: 1 | 2): Promise<{ html: string; state: object }> => {
     const { data: { session } } = await supabase.auth.getSession()
     const res  = await fetch('/api/generate', {
       method: 'POST',
@@ -650,7 +650,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, batchId }),
+      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, batchId, variationIndex }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -669,7 +669,7 @@ export default function BuilderPage() {
     try {
       // Both variations belong to one brief and therefore share one quota reservation.
       const batchId = crypto.randomUUID()
-      const results = await Promise.allSettled([generateOne(batchId), generateOne(batchId)])
+      const results = await Promise.allSettled([generateOne(batchId, 1), generateOne(batchId, 2)])
       const successful = results
         .filter((result): result is PromiseFulfilledResult<{ html: string; state: object }> => result.status === 'fulfilled')
         .map(result => result.value)
