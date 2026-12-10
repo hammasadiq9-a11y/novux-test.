@@ -2,14 +2,18 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient } from '@/lib/server-auth'
 
+type JsonRecord = Record<string, unknown>
+type SubscriptionPlan = 'pro' | 'agency'
+
+function asRecord(value: unknown): JsonRecord {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as JsonRecord
+    : {}
+}
+
 function validSignature(rawBody: string, signature: string, secret: string): boolean {
   const expected = createHmac('sha512', secret).update(rawBody).digest()
-  let received: Buffer
-  try {
-    received = Buffer.from(signature, 'hex')
-  } catch {
-    return false
-  }
+  const received = Buffer.from(signature, 'hex')
   return received.length === expected.length && timingSafeEqual(received, expected)
 }
 
@@ -26,26 +30,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 401 })
   }
 
-  let event: any
+  let parsed: unknown
   try {
-    event = JSON.parse(rawBody)
+    parsed = JSON.parse(rawBody)
   } catch {
     return NextResponse.json({ error: 'Invalid webhook payload.' }, { status: 400 })
   }
 
-  const eventName = typeof event?.event === 'string' ? event.event : ''
-  const data = event?.data ?? {}
+  const event = asRecord(parsed)
+  const data = asRecord(event.data)
+  const customer = asRecord(data.customer)
+  const subscriptionData = asRecord(data.subscription)
+  const planData = asRecord(data.plan)
+  const metadata = asRecord(data.metadata)
+  const eventName = typeof event.event === 'string' ? event.event : ''
   if (!eventName) return NextResponse.json({ received: true })
 
-  const uniquePart = data.id ?? data.reference ?? data.subscription_code ?? data.subscription?.subscription_code
-  if (!uniquePart) return NextResponse.json({ received: true })
+  const uniquePart = data.id ?? data.reference ?? data.subscription_code ?? subscriptionData.subscription_code
+  if (uniquePart == null) return NextResponse.json({ received: true })
+
   const eventKey = `${eventName}:${String(uniquePart)}`
   const sb = getAdminClient()
-
   const { error: eventInsertError } = await sb.from('billing_events').insert({
     event_key: eventKey,
     event_name: eventName,
-    payload: event,
+    payload: parsed,
   })
   if (eventInsertError?.code === '23505') return NextResponse.json({ received: true, duplicate: true })
   if (eventInsertError) {
@@ -56,39 +65,42 @@ export async function POST(req: NextRequest) {
   try {
     if (eventName === 'charge.success') {
       const reference = typeof data.reference === 'string' ? data.reference : ''
-      const subscriptionCodeFromCharge = data.subscription?.subscription_code
-      let pending = null
+      const subscriptionCode = typeof subscriptionData.subscription_code === 'string'
+        ? subscriptionData.subscription_code
+        : null
+      let pending: { id: string; user_id: string; plan: SubscriptionPlan; plan_code: string } | null = null
 
       if (reference) {
         const { data: byReference, error } = await sb.from('billing_subscriptions')
-          .select('id, user_id, plan, plan_code, reference')
+          .select('id, user_id, plan, plan_code')
           .eq('reference', reference)
           .in('status', ['pending', 'active'])
           .maybeSingle()
         if (error) throw error
-        pending = byReference
-      } else if (typeof subscriptionCodeFromCharge === 'string') {
+        pending = byReference as typeof pending
+      } else if (subscriptionCode) {
         const { data: bySubscription, error } = await sb.from('billing_subscriptions')
-          .select('id, user_id, plan, reference')
-          .eq('subscription_code', subscriptionCodeFromCharge)
+          .select('id, user_id, plan, plan_code')
+          .eq('subscription_code', subscriptionCode)
           .in('status', ['pending', 'active'])
           .maybeSingle()
         if (error) throw error
-        pending = bySubscription
+        pending = bySubscription as typeof pending
       }
 
-      const metadata = data.metadata ?? {}
+      const metadataUserId = typeof metadata.user_id === 'string' ? metadata.user_id : null
+      const metadataPlan = metadata.plan === 'pro' || metadata.plan === 'agency' ? metadata.plan : null
+      const eventPlanCode = typeof planData.plan_code === 'string' ? planData.plan_code : null
       const metadataMatches = pending &&
-        (!metadata.user_id || metadata.user_id === pending.user_id) &&
-        (!metadata.plan || metadata.plan === pending.plan) &&
-        (!data.plan?.plan_code || data.plan.plan_code === pending.plan_code)
+        (!metadataUserId || metadataUserId === pending.user_id) &&
+        (!metadataPlan || metadataPlan === pending.plan) &&
+        (!eventPlanCode || eventPlanCode === pending.plan_code)
 
-      // A signed Paystack event must still match a checkout record created by Novux.
       if (pending && metadataMatches) {
         const { error: billingUpdateError } = await sb.from('billing_subscriptions').update({
           status: 'active',
-          customer_code: data.customer?.customer_code ?? null,
-          subscription_code: subscriptionCodeFromCharge ?? null,
+          customer_code: typeof customer.customer_code === 'string' ? customer.customer_code : null,
+          subscription_code: subscriptionCode,
           amount: typeof data.amount === 'number' ? data.amount : null,
           currency: typeof data.currency === 'string' ? data.currency : null,
           updated_at: new Date().toISOString(),
@@ -101,55 +113,100 @@ export async function POST(req: NextRequest) {
     }
 
     if (eventName === 'subscription.create') {
-      const email = data.customer?.email
-      const planCode = data.plan?.plan_code
-      const { data: pending } = typeof email === 'string' && typeof planCode === 'string'
-        ? await sb.from('billing_subscriptions').select('id, user_id, plan')
-            .eq('email', email.toLowerCase()).eq('plan_code', planCode).in('status', ['pending', 'active'])
-            .order('created_at', { ascending: false }).limit(1).maybeSingle()
-        : { data: null }
+      const email = typeof customer.email === 'string' ? customer.email.toLowerCase() : ''
+      const planCode = typeof planData.plan_code === 'string' ? planData.plan_code : ''
+      const { data: pending, error } = email && planCode
+        ? await sb.from('billing_subscriptions')
+            .select('id, user_id, plan')
+            .eq('email', email)
+            .eq('plan_code', planCode)
+            .in('status', ['pending', 'active'])
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : { data: null, error: null }
+      if (error) throw error
 
       if (pending) {
-        await sb.from('billing_subscriptions').update({
+        const { error: billingUpdateError } = await sb.from('billing_subscriptions').update({
           status: 'active',
-          customer_code: data.customer?.customer_code ?? null,
-          subscription_code: data.subscription_code ?? null,
-          email_token: data.email_token ?? null,
-          amount: typeof data.amount === 'number' ? data.amount : null,
-          currency: data.plan?.currency ?? null,
-          next_payment_date: data.next_payment_date ?? null,
+          customer_code: typeof customer.customer_code === 'string' ? customer.customer_code : null,
+          subscription_code: typeof data.subscription_code === 'string' ? data.subscription_code : null,
+          email_token: typeof data.email_token === 'string' ? data.email_token : null,
+          amount: typeof planData.amount === 'number' ? planData.amount : null,
+          currency: typeof planData.currency === 'string' ? planData.currency : null,
+          next_payment_date: typeof data.next_payment_date === 'string' ? data.next_payment_date : null,
           updated_at: new Date().toISOString(),
         }).eq('id', pending.id)
-        await sb.from('profiles').update({ plan: pending.plan }).eq('id', pending.user_id)
+        if (billingUpdateError) throw billingUpdateError
+
+        const { error: profileUpdateError } = await sb.from('profiles').update({ plan: pending.plan }).eq('id', pending.user_id)
+        if (profileUpdateError) throw profileUpdateError
       }
     }
 
-    const subscriptionCode = data.subscription_code ?? data.subscription?.subscription_code
-    if (typeof subscriptionCode === 'string') {
-      const { data: subscription } = await sb.from('billing_subscriptions')
+    const subscriptionCode = typeof data.subscription_code === 'string'
+      ? data.subscription_code
+      : typeof subscriptionData.subscription_code === 'string'
+        ? subscriptionData.subscription_code
+        : null
+
+    if (subscriptionCode) {
+      const { data: subscription, error: subscriptionLookupError } = await sb.from('billing_subscriptions')
         .select('id, user_id, plan')
         .eq('subscription_code', subscriptionCode)
         .maybeSingle()
+      if (subscriptionLookupError) throw subscriptionLookupError
 
       if (subscription) {
         if (eventName === 'invoice.payment_failed') {
-          await sb.from('billing_subscriptions').update({ status: 'attention', updated_at: new Date().toISOString() }).eq('id', subscription.id)
+          const { error: updateError } = await sb.from('billing_subscriptions')
+            .update({ status: 'attention', updated_at: new Date().toISOString() })
+            .eq('id', subscription.id)
+          if (updateError) throw updateError
+
+          const { error: downgradeError } = await sb.from('profiles')
+            .update({ plan: 'free' })
+            .eq('id', subscription.user_id)
+          if (downgradeError) throw downgradeError
         } else if (eventName === 'subscription.not_renew') {
-          await sb.from('billing_subscriptions').update({ status: 'non-renewing', updated_at: new Date().toISOString() }).eq('id', subscription.id)
+          const { error } = await sb.from('billing_subscriptions')
+            .update({ status: 'non-renewing', updated_at: new Date().toISOString() })
+            .eq('id', subscription.id)
+          if (error) throw error
         } else if (eventName === 'subscription.disable') {
-          await sb.from('billing_subscriptions').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', subscription.id)
-          const { data: otherActive } = await sb.from('billing_subscriptions').select('plan')
-            .eq('user_id', subscription.user_id).in('status', ['active', 'non-renewing']).neq('id', subscription.id)
-            .order('created_at', { ascending: false }).limit(1).maybeSingle()
-          await sb.from('profiles').update({ plan: otherActive?.plan ?? 'free' }).eq('id', subscription.user_id)
+          const { error: cancelError } = await sb.from('billing_subscriptions')
+            .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+            .eq('id', subscription.id)
+          if (cancelError) throw cancelError
+
+          const { data: otherActive, error: otherError } = await sb.from('billing_subscriptions')
+            .select('plan')
+            .eq('user_id', subscription.user_id)
+            .in('status', ['active', 'non-renewing'])
+            .neq('id', subscription.id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+          if (otherError) throw otherError
+
+          const { error: profileError } = await sb.from('profiles')
+            .update({ plan: otherActive?.plan ?? 'free' })
+            .eq('id', subscription.user_id)
+          if (profileError) throw profileError
         } else if (eventName === 'invoice.update' && (data.status === 'success' || data.paid === true)) {
-          await sb.from('billing_subscriptions').update({
+          const { error: billingUpdateError } = await sb.from('billing_subscriptions').update({
             status: 'active',
             amount: typeof data.amount === 'number' ? data.amount : undefined,
             currency: typeof data.currency === 'string' ? data.currency : undefined,
             updated_at: new Date().toISOString(),
           }).eq('id', subscription.id)
-          await sb.from('profiles').update({ plan: subscription.plan }).eq('id', subscription.user_id)
+          if (billingUpdateError) throw billingUpdateError
+
+          const { error: profileError } = await sb.from('profiles')
+            .update({ plan: subscription.plan })
+            .eq('id', subscription.user_id)
+          if (profileError) throw profileError
         }
       }
     }
