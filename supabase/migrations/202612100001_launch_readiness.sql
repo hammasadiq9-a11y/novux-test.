@@ -248,7 +248,7 @@ BEGIN
 
   SELECT COALESCE(array_agg(slot), ARRAY[]::integer[])
     INTO v_remaining
-    FROM unnest(v_slots) AS slot
+    FROM unnest(v_slots) AS slots(slot)
     WHERE slot <> p_variation_index;
 
   IF cardinality(v_remaining) = 0 THEN
