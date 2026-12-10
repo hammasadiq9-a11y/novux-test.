@@ -5,6 +5,7 @@
 Set these in the hosting environment. Never commit real secret values.
 
 - `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `GEMINI_API_KEY`
 - `GOOGLE_PLACES_API_KEY`
