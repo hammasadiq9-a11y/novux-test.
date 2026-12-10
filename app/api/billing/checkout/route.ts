@@ -10,7 +10,7 @@ const PLAN_CODES: Record<string, string | undefined> = {
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (!user.email) return NextResponse.json({ error: 'Your account needs an email address before checkout.' }, { status: 400 })
+  if (!user.email || !user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email before starting a subscription.' }, { status: 403 })
   if (!await rateLimit(`billing-checkout:${user.id}`, 5, 60_000)) {
     return NextResponse.json({ error: 'Too many checkout attempts. Please wait and try again.' }, { status: 429 })
   }
