@@ -42,23 +42,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `You already have a ${currentSubscription.plan} subscription (${currentSubscription.status}). Cancel it and wait for the current billing period to end before starting another plan.` }, { status: 409 })
   }
 
-  const staleCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString()
-  const { error: staleUpdateError } = await sb.from('billing_subscriptions')
-    .update({ status: 'failed', updated_at: new Date().toISOString() })
+  const { data: pendingCheckout, error: pendingLookupError } = await sb.from('billing_subscriptions')
+    .select('reference, authorization_url')
     .eq('user_id', user.id)
     .eq('status', 'pending')
-    .lt('created_at', staleCutoff)
-  if (staleUpdateError) return NextResponse.json({ error: 'Could not clear an expired checkout.' }, { status: 500 })
-
-  const { data: recentPending, error: pendingLookupError } = await sb.from('billing_subscriptions')
-    .select('id')
-    .eq('user_id', user.id)
-    .eq('status', 'pending')
-    .gte('created_at', new Date(Date.now() - 30 * 60 * 1000).toISOString())
+    .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
   if (pendingLookupError) return NextResponse.json({ error: 'Could not verify pending checkout.' }, { status: 500 })
-  if (recentPending) return NextResponse.json({ error: 'You already have a checkout in progress. Finish it or wait 30 minutes before starting another.' }, { status: 409 })
+  if (pendingCheckout?.authorization_url) {
+    return NextResponse.json({ authorizationUrl: pendingCheckout.authorization_url, reference: pendingCheckout.reference, resumed: true })
+  }
+  if (pendingCheckout) {
+    return NextResponse.json({ error: 'A checkout is already being prepared. Refresh this page in a moment.' }, { status: 409 })
+  }
 
   const { error: pendingError } = await sb.from('billing_subscriptions').insert({
     user_id: user.id,
@@ -104,6 +101,15 @@ export async function POST(req: NextRequest) {
       console.error('Paystack initialization failed:', response.status, result.message)
       await sb.from('billing_subscriptions').update({ status: 'failed' }).eq('reference', reference).eq('user_id', user.id)
       return NextResponse.json({ error: 'Paystack could not initialize checkout. Please try again.' }, { status: 502 })
+    }
+
+    const { error: saveUrlError } = await sb.from('billing_subscriptions')
+      .update({ authorization_url: result.data.authorization_url, updated_at: new Date().toISOString() })
+      .eq('reference', reference)
+      .eq('user_id', user.id)
+    if (saveUrlError) {
+      console.error('Could not save Paystack checkout URL:', saveUrlError)
+      return NextResponse.json({ error: 'Checkout was created but could not be saved. Please contact support before retrying.' }, { status: 500 })
     }
 
     return NextResponse.json({ authorizationUrl: result.data.authorization_url, reference })
