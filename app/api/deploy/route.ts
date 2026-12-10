@@ -153,10 +153,10 @@ export async function POST(req: NextRequest) {
     {
       const { error: deploymentRecordError } = await sb.from('deployments').insert({
         project_id: projectId,
-        user_id:    user.id,
-        url:        liveUrl,
-        platform:   'cloudflare',
-        slug,
+        user_id: user.id,
+        provider: 'cloudflare',
+        deploy_url: liveUrl,
+        deploy_status: 'success',
         deployed_at: new Date().toISOString(),
       })
       const { error: projectUpdateError } = await sb
