@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const [{ data: profile, error: profileError }, { data: subscriptions, error: billingError }] = await Promise.all([
     sb.from('profiles').select('plan').eq('id', user.id).maybeSingle(),
     sb.from('billing_subscriptions')
-      .select('plan, status, currency, amount, next_payment_date, created_at')
+      .select('plan, status, currency, amount, next_payment_date, authorization_url, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(5),
