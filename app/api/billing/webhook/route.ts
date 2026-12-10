@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/server-auth'
 
 type JsonRecord = Record<string, unknown>
 type SubscriptionPlan = 'pro' | 'agency'
+type BillingRecord = { id: string; user_id: string; plan: SubscriptionPlan; plan_code: string }
 
 function asRecord(value: unknown): JsonRecord {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
       const subscriptionCode = typeof subscriptionData.subscription_code === 'string'
         ? subscriptionData.subscription_code
         : null
-      let pending: { id: string; user_id: string; plan: SubscriptionPlan; plan_code: string } | null = null
+      let pending: BillingRecord | null = null
 
       if (reference) {
         const { data: byReference, error } = await sb.from('billing_subscriptions')
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
           .in('status', ['pending', 'active'])
           .maybeSingle()
         if (error) throw error
-        pending = byReference as typeof pending
+        pending = byReference as BillingRecord | null
       } else if (subscriptionCode) {
         const { data: bySubscription, error } = await sb.from('billing_subscriptions')
           .select('id, user_id, plan, plan_code')
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
           .in('status', ['pending', 'active'])
           .maybeSingle()
         if (error) throw error
-        pending = bySubscription as typeof pending
+        pending = bySubscription as BillingRecord | null
       }
 
       const metadataUserId = typeof metadata.user_id === 'string' ? metadata.user_id : null
