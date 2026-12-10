@@ -46,3 +46,36 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ project: data })
 }
+
+export async function PATCH(req: NextRequest) {
+  const user = await requireUser(req)
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const body = await req.json().catch(() => null)
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    typeof body.projectId !== 'string' ||
+    !body.projectId.trim() ||
+    !validateHtml(body.html)
+  ) {
+    return NextResponse.json({ error: 'A valid projectId and complete HTML are required' }, { status: 400 })
+  }
+
+  const { data, error } = await supabase
+    .from('projects')
+    .update({ html: body.html })
+    .eq('id', body.projectId)
+    .eq('user_id', user.id)
+    .select('id')
+    .maybeSingle()
+
+  if (error) {
+    console.error('Project update failed:', error)
+    return NextResponse.json({ error: 'Failed to update project' }, { status: 500 })
+  }
+
+  if (!data) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+
+  return NextResponse.json({ ok: true })
+}
