@@ -42,6 +42,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `You already have a ${currentSubscription.plan} subscription (${currentSubscription.status}). Cancel it and wait for the current billing period to end before starting another plan.` }, { status: 409 })
   }
 
+  const staleCutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString()
+  const { error: staleUpdateError } = await sb.from('billing_subscriptions')
+    .update({ status: 'failed', updated_at: new Date().toISOString() })
+    .eq('user_id', user.id)
+    .eq('status', 'pending')
+    .lt('created_at', staleCutoff)
+  if (staleUpdateError) return NextResponse.json({ error: 'Could not clear an expired checkout.' }, { status: 500 })
+
   const { data: recentPending, error: pendingLookupError } = await sb.from('billing_subscriptions')
     .select('id')
     .eq('user_id', user.id)
