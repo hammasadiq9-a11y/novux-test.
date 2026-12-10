@@ -7,7 +7,7 @@ const supabase = getAdminClient()
 
 export async function POST(req: NextRequest) {
   const contentLength = Number(req.headers.get('content-length') ?? 0)
-  if (contentLength > 620_000) return NextResponse.json({ error: 'Project payload is too large' }, { status: 413 })
+  if (contentLength > 18_500_000) return NextResponse.json({ error: 'Project payload is too large' }, { status: 413 })
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
