@@ -134,7 +134,13 @@ export async function POST(req: NextRequest) {
     // 3 — Deploy the HTML
     // Deploy only the HTML loaded from the project owned by this authenticated user.
     // Never trust HTML supplied in the browser request for a production deployment.
-    const deploy = await deployDirect(slug, pages)
+    const hasNovuxForms = pages.some((page: { html: string }) => /<form\\b[^>]*data-novux-form/i.test(page.html))
+    const publicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\\/$/, '')
+    if (hasNovuxForms && (!publicSiteUrl || !publicSiteUrl.startsWith('https://'))) {
+      return NextResponse.json({ error: 'Configure the secure Novux application URL before deploying websites with forms.' }, { status: 503 })
+    }
+    const formEndpoint = hasNovuxForms ? `${publicSiteUrl}/api/public/submissions` : undefined
+    const deploy = await deployDirect(slug, pages, projectId, formEndpoint)
     if (!deploy.ok) {
       return NextResponse.json({ error: deploy.error }, { status: 502 })
     }
