@@ -22,10 +22,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
     : new Date(new Date(project.created_at).getTime() + 7 * 24 * 60 * 60 * 1000)
 
   if (previewExpiry < new Date()) {
-    const homePage = Array.isArray(project.pages) ? project.pages.find((page: { path?: string }) => page.path === '/') : null
-  const previewHtml = rewritePreviewLinks(homePage?.html ?? project.html ?? '', token)
-
-  return (
+    return (
       <div style={{ minHeight: '100vh', backgroundColor: '#0a0a0a', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', textAlign: 'center', padding: '2rem' }}>
         <p style={{ fontSize: '2rem', marginBottom: '1rem' }}>⏳</p>
         <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.5rem' }}>Preview link expired</h1>
@@ -33,6 +30,9 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
       </div>
     )
   }
+
+  const homePage = Array.isArray(project.pages) ? project.pages.find((page: { path?: string }) => page.path === '/') : null
+  const previewHtml = rewritePreviewLinks(homePage?.html ?? project.html ?? '', token)
 
   return (
     <>
