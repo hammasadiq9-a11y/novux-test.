@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { supabase } from '@/lib/supabase'
 
 type Priority = { severity: 'high' | 'medium' | 'low'; area: string; issue: string; recommendation: string; expectedBenefit: string }
 type Analysis = { overallSummary: string; priorities: Priority[]; missingPages: string[]; quickWins: string[] }
@@ -13,8 +14,10 @@ export default function IntelligenceClient({ projectId }: { projectId: string })
   const run = async () => {
     setLoading(true); setError('')
     try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Please sign in again to run a website review.')
       const response = await fetch('/api/siteiq/improve', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ projectId }),
       })
       const data = await response.json()
