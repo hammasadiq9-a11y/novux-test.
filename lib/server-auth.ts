@@ -70,10 +70,11 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
  * requests share a batch ID, so they consume one credit, not two. The SQL
  * function locks the profile row to make the limit race-safe.
  */
-export async function reserveGeneration(userId: string, batchId: string): Promise<{ allowed: boolean; reason: string }> {
+export async function reserveGeneration(userId: string, batchId: string, variationIndex: number): Promise<{ allowed: boolean; reason: string }> {
   const { data, error } = await admin.rpc('reserve_generation_batch', {
     p_user_id: userId,
     p_batch_id: batchId,
+    p_variation_index: variationIndex,
   })
 
   if (error) {
