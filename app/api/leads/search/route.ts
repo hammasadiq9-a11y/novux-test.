@@ -82,6 +82,7 @@ export async function POST(req: NextRequest) {
           google_maps_url: `https://www.google.com/maps/search/?api=1&query_place_id=${encodeURIComponent(placeId)}`,
           has_website: Boolean(place.websiteUri),
           lead_status: 'new',
+          reviews: [],
         }
       })
 
