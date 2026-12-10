@@ -31,6 +31,27 @@ export async function POST(req: NextRequest) {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin).replace(/\/$/, '')
   const sb = getAdminClient()
 
+  const { data: currentSubscription, error: currentError } = await sb.from('billing_subscriptions')
+    .select('id, plan, status')
+    .eq('user_id', user.id)
+    .in('status', ['active', 'attention', 'non-renewing'])
+    .limit(1)
+    .maybeSingle()
+  if (currentError) return NextResponse.json({ error: 'Could not verify your current subscription.' }, { status: 500 })
+  if (currentSubscription) {
+    return NextResponse.json({ error: `You already have a ${currentSubscription.plan} subscription (${currentSubscription.status}). Cancel it and wait for the current billing period to end before starting another plan.` }, { status: 409 })
+  }
+
+  const { data: recentPending, error: pendingLookupError } = await sb.from('billing_subscriptions')
+    .select('id')
+    .eq('user_id', user.id)
+    .eq('status', 'pending')
+    .gte('created_at', new Date(Date.now() - 30 * 60 * 1000).toISOString())
+    .limit(1)
+    .maybeSingle()
+  if (pendingLookupError) return NextResponse.json({ error: 'Could not verify pending checkout.' }, { status: 500 })
+  if (recentPending) return NextResponse.json({ error: 'You already have a checkout in progress. Finish it or wait 30 minutes before starting another.' }, { status: 409 })
+
   const { error: pendingError } = await sb.from('billing_subscriptions').insert({
     user_id: user.id,
     provider: 'paystack',
