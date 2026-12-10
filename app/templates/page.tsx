@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, Suspense } from 'react'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -335,7 +335,7 @@ function TemplatesPage() {
         ) : (
           <div style={{ padding: '6rem 0', textAlign: 'center' }}>
             <p style={{ fontFamily: 'var(--f-label)', fontSize: '4rem', color: 'var(--border2)', marginBottom: '1rem' }}>∅</p>
-            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.9rem', color: 'var(--muted)' }}>No templates match "{search}".</p>
+            <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.9rem', color: 'var(--muted)' }}>No templates match &quot;{search}&quot;.</p>
           </div>
         )}
       </main>
