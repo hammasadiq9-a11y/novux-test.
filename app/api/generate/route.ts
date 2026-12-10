@@ -556,33 +556,4 @@ Every section must have its data-section attribute. Start with <!DOCTYPE html> a
     console.error('Route error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
-}), '').trim()
-
-    if (
-      !clean ||
-      !/<html[\s>]/i.test(clean) ||
-      !/<body[\s>]/i.test(clean) ||
-      !/<\/body\s*>/i.test(clean) ||
-      !/<\/html\s*>/i.test(clean)
-    ) {
-      return NextResponse.json({ error: 'Gemini returned incomplete or invalid HTML' }, { status: 502 })
-    }
-
-    const { error: usageError } = await supabaseAdmin
-      .from('profiles')
-      .update({ generations_used: (profile.generations_used ?? 0) + 1 })
-      .eq('id', user.id)
-
-    if (usageError) {
-      // Preserve the generated website even if metering fails; never discard paid-for model output.
-      console.error('Generation usage update failed:', usageError)
-      return NextResponse.json({ html: clean, state, usageWarning: 'Usage could not be recorded. Contact support if this repeats.' })
-    }
-
-    return NextResponse.json({ html: clean, state })
-
-  } catch (err) {
-    console.error('Route error:', err)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
 }
