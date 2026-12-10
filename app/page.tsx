@@ -48,7 +48,7 @@ export default function LandingPage() {
   return (
     <main ref={root} className="nx-site">
       <nav className="nx-nav">
-        <Link className="nx-brand" href="/" aria-label="Novux home"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></a>
+        <Link className="nx-brand" href="/" aria-label="Novux home"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></Link>
         <div className="nx-nav-links">
           <a href="#how-it-works">How it works</a>
           <a href="#capabilities">Capabilities</a>
@@ -93,7 +93,7 @@ export default function LandingPage() {
           <div className="nx-floating-card nx-floating-code"><span className="nx-code-icon">{'{ }'}</span><div><b>Real code, yours to keep</b><small>HTML · CSS · JavaScript</small></div></div>
           <div className="nx-art-index">N / 01 <span>CREATE WITHOUT LIMITS</span></div>
         </div>
-        <div className="nx-hero-bottom"><span>BUILT FOR WHAT'S NEXT</span><span>IDEA <b>→</b> WEBSITE <b>→</b> WORLD</span></div>
+        <div className="nx-hero-bottom"><span>BUILT FOR WHAT&apos;S NEXT</span><span>IDEA <b>→</b> WEBSITE <b>→</b> WORLD</span></div>
       </section>
 
       <section className="nx-marquee" aria-label="Novux capabilities"><div className="nx-marquee-track">{['DESIGN WITH INTENTION','BUILD WITH AI','OWN YOUR CODE','MOVE AT YOUR SPEED','DESIGN WITH INTENTION','BUILD WITH AI','OWN YOUR CODE','MOVE AT YOUR SPEED'].map((item, i) => <span key={i}>{item}<i>✳</i></span>)}</div></section>
@@ -125,7 +125,7 @@ export default function LandingPage() {
 
       <section className="nx-final-cta"><div className="nx-cta-orb" /><div className="nx-final-content" data-nx-reveal><span className="nx-final-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h2>Make something<br /><span className="nx-serif">worth seeing.</span></h2><p>You bring the idea. Novux helps you give it a place on the web.</p><button className="nx-button nx-button-light" onClick={() => router.push('/templates')}>Let&apos;s build something <Arrow diagonal /></button></div><div className="nx-cta-side-note">IDEAS ARE<br />MEANT TO SHIP.</div></section>
 
-      <footer className="nx-footer"><Link className="nx-brand nx-brand-footer" href="/"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></a><span>THE NEXT VERSION STARTS WITH YOU.</span><div><a href="/templates">Templates</a><a href="/auth">Sign in</a><a href="/lead-finder">Lead Finder</a></div><span>© {new Date().getFullYear()} NOVUX</span></footer>
+      <footer className="nx-footer"><Link className="nx-brand nx-brand-footer" href="/"><span className="nx-brand-mark">n.</span><span>novux<span className="nx-brand-period">.</span></span></Link><span>THE NEXT VERSION STARTS WITH YOU.</span><div><a href="/templates">Templates</a><a href="/auth">Sign in</a><a href="/lead-finder">Lead Finder</a></div><span>© {new Date().getFullYear()} NOVUX</span></footer>
     </main>
   )
 }
