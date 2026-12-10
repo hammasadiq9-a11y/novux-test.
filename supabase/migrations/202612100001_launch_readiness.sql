@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS public.billing_subscriptions (
   plan text NOT NULL CHECK (plan IN ('pro', 'agency')),
   reference text NOT NULL UNIQUE,
   plan_code text NOT NULL,
+  authorization_url text,
   customer_code text,
   subscription_code text,
   email_token text,
@@ -214,4 +215,5 @@ NOTIFY pgrst, 'reload schema';
 
 ALTER TABLE public.billing_subscriptions
   ADD COLUMN IF NOT EXISTS amount bigint,
-  ADD COLUMN IF NOT EXISTS currency text;
+  ADD COLUMN IF NOT EXISTS currency text,
+  ADD COLUMN IF NOT EXISTS authorization_url text;
