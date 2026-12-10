@@ -16,6 +16,7 @@ type GooglePlace = {
 export async function POST(req: NextRequest) {
   const user = await requireUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user.email || !user.email_confirmed_at) return NextResponse.json({ error: 'Verify your email before using Lead Finder.' }, { status: 403 })
   const { data: profile, error: profileError } = await getAdminClient()
     .from('profiles')
     .select('plan')
