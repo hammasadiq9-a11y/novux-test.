@@ -630,6 +630,7 @@ export default function BuilderPage() {
   const [goal,           setGoal]           = useState('')
   const [brandFeel,      setBrandFeel]      = useState('')
   const [variations,     setVariations]     = useState<string[]>([])
+  const [generatedProjects, setGeneratedProjects] = useState<Array<{ html: string; pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>; state: object }>>([])
   const [generatedCode,  setGeneratedCode]  = useState('')
   const [currentState,   setCurrentState]   = useState<object | null>(null)
   const [readyCount,     setReadyCount]     = useState(0)
@@ -642,7 +643,7 @@ export default function BuilderPage() {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => { gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }) }, [])
 
-  const generateOne = async (batchId: string, variationIndex: 1 | 2): Promise<{ html: string; state: object }> => {
+  const generateOne = async (batchId: string, variationIndex: 1 | 2): Promise<{ html: string; pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>; state: object }> => {
     const { data: { session } } = await supabase.auth.getSession()
     const res  = await fetch('/api/generate', {
       method: 'POST',
@@ -656,11 +657,11 @@ export default function BuilderPage() {
     if (!res.ok) {
       throw new Error(data.message || data.error || `Website generation failed (HTTP ${res.status}). Please try again.`)
     }
-    if (typeof data.html !== 'string' || !data.html.trim()) {
+    if (typeof data.html !== 'string' || !data.html.trim() || !Array.isArray(data.pages) || data.pages.length < 1) {
       throw new Error('The AI returned an empty website. Please generate again.')
     }
     setReadyCount(p => p + 1)
-    return { html: data.html, state: data.state }
+    return { html: data.html, pages: data.pages, state: data.state }
   }
   
 
@@ -671,7 +672,7 @@ export default function BuilderPage() {
       const batchId = crypto.randomUUID()
       const results = await Promise.allSettled([generateOne(batchId, 1), generateOne(batchId, 2)])
       const successful = results
-        .filter((result): result is PromiseFulfilledResult<{ html: string; state: object }> => result.status === 'fulfilled')
+        .filter((result): result is PromiseFulfilledResult<{ html: string; pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>; state: object }> => result.status === 'fulfilled')
         .map(result => result.value)
 
       if (successful.length === 0) {
@@ -680,6 +681,7 @@ export default function BuilderPage() {
       }
 
       setVariations(successful.map(result => result.html))
+      setGeneratedProjects(successful)
       setCurrentState(successful[0].state)
       if (successful.length === 1) {
         setErrorMessage('One variation is ready. The second could not be completed, but you can still use this one.')
@@ -694,6 +696,8 @@ export default function BuilderPage() {
   }
 
   const handlePick = async (html: string) => {
+    const selected = generatedProjects.find(project => project.html === html)
+    const pages = selected?.pages ?? []
     setGeneratedCode(html); setStep(9); setSaveError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -704,7 +708,7 @@ export default function BuilderPage() {
       const res = await fetch('/api/projects/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: businessName, city, template, html, state: currentState, offering, targetCustomer, goal, brandFeel }),
+        body: JSON.stringify({ name: businessName, city, template, html, pages, state: selected?.state ?? currentState, offering, targetCustomer, goal, brandFeel }),
       })
       const saved = await res.json().catch(() => ({}))
       if (!res.ok || !saved.project?.id) {
