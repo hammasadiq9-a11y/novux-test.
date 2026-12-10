@@ -1,0 +1,86 @@
+import { randomUUID } from 'crypto'
+import { NextRequest, NextResponse } from 'next/server'
+import { getAdminClient, requireUser, rateLimit } from '@/lib/server-auth'
+
+const PLAN_CODES: Record<string, string | undefined> = {
+  pro: process.env.PAYSTACK_PRO_PLAN_CODE,
+  agency: process.env.PAYSTACK_AGENCY_PLAN_CODE,
+}
+
+export async function POST(req: NextRequest) {
+  const user = await requireUser(req)
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!user.email) return NextResponse.json({ error: 'Your account needs an email address before checkout.' }, { status: 400 })
+  if (!await rateLimit(`billing-checkout:${user.id}`, 5, 60_000)) {
+    return NextResponse.json({ error: 'Too many checkout attempts. Please wait and try again.' }, { status: 429 })
+  }
+
+  const body = await req.json().catch(() => null)
+  const plan = body?.plan
+  if (plan !== 'pro' && plan !== 'agency') {
+    return NextResponse.json({ error: 'Choose a valid subscription plan.' }, { status: 400 })
+  }
+
+  const secret = process.env.PAYSTACK_SECRET_KEY
+  const planCode = PLAN_CODES[plan]
+  if (!secret || !planCode) {
+    return NextResponse.json({ error: 'Billing is not configured yet. Please contact Novux support.' }, { status: 503 })
+  }
+
+  const reference = `novux_${randomUUID().replace(/-/g, '')}`
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin).replace(/\/$/, '')
+  const sb = getAdminClient()
+
+  const { error: pendingError } = await sb.from('billing_subscriptions').insert({
+    user_id: user.id,
+    provider: 'paystack',
+    email: user.email,
+    plan,
+    reference,
+    plan_code: planCode,
+    status: 'pending',
+  })
+
+  if (pendingError) {
+    console.error('Could not create pending billing record:', pendingError)
+    return NextResponse.json({ error: 'Could not start checkout. Please try again.' }, { status: 500 })
+  }
+
+  try {
+    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: user.email,
+        plan: planCode,
+        reference,
+        callback_url: `${siteUrl}/billing?reference=${encodeURIComponent(reference)}`,
+        metadata: {
+          user_id: user.id,
+          plan,
+          reference,
+          custom_fields: [
+            { display_name: 'Product', variable_name: 'product', value: 'Novux' },
+            { display_name: 'Plan', variable_name: 'plan', value: plan },
+          ],
+        },
+      }),
+    })
+
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok || result.status !== true || !result.data?.authorization_url) {
+      console.error('Paystack initialization failed:', response.status, result.message)
+      await sb.from('billing_subscriptions').update({ status: 'failed' }).eq('reference', reference).eq('user_id', user.id)
+      return NextResponse.json({ error: 'Paystack could not initialize checkout. Please try again.' }, { status: 502 })
+    }
+
+    return NextResponse.json({ authorizationUrl: result.data.authorization_url, reference })
+  } catch (error) {
+    console.error('Paystack checkout request failed:', error)
+    await sb.from('billing_subscriptions').update({ status: 'failed' }).eq('reference', reference).eq('user_id', user.id)
+    return NextResponse.json({ error: 'Payment provider is temporarily unavailable.' }, { status: 502 })
+  }
+}
