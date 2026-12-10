@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
     // from a business name supplied by the browser.
     const { data: ownedProject, error: projectLookupError } = await sb
       .from('projects')
-      .select('id, name, html')
+      .select('id, name, html, pages')
       .eq('id', projectId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -111,8 +111,14 @@ export async function POST(req: NextRequest) {
     }
     if (!ownedProject) return NextResponse.json({ error: 'Project not found' }, { status: 404 })
 
-    if (!validateHtml(ownedProject.html)) {
-      return NextResponse.json({ error: 'The saved project HTML is invalid. Save a complete version before deploying.' }, { status: 409 })
+    const pages = Array.isArray(ownedProject.pages) && ownedProject.pages.length
+      ? ownedProject.pages
+      : [{ path: '/', html: ownedProject.html }]
+    if (pages.length > 30 || !pages.every((page: { path?: string; html?: string }) =>
+      typeof page.path === 'string' && /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(page.path) &&
+      typeof page.html === 'string' && validateHtml(page.html)
+    ) || !pages.some((page: { path: string }) => page.path === '/')) {
+      return NextResponse.json({ error: 'The saved project pages are invalid. Save a complete version before deploying.' }, { status: 409 })
     }
 
     const nameSlug = toSlug(ownedProject.name || '').slice(0, 40) || 'novux-site'
@@ -128,7 +134,13 @@ export async function POST(req: NextRequest) {
     // 3 — Deploy the HTML
     // Deploy only the HTML loaded from the project owned by this authenticated user.
     // Never trust HTML supplied in the browser request for a production deployment.
-    const deploy = await deployDirect(slug, ownedProject.html)
+    const hasNovuxForms = pages.some((page: { html: string }) => /<form\b[^>]*data-novux-form/i.test(page.html))
+    const publicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '')
+    if (hasNovuxForms && (!publicSiteUrl || !publicSiteUrl.startsWith('https://'))) {
+      return NextResponse.json({ error: 'Configure the secure Novux application URL before deploying websites with forms.' }, { status: 503 })
+    }
+    const formEndpoint = hasNovuxForms ? `${publicSiteUrl}/api/public/submissions` : undefined
+    const deploy = await deployDirect(slug, pages, projectId, formEndpoint)
     if (!deploy.ok) {
       return NextResponse.json({ error: deploy.error }, { status: 502 })
     }
@@ -141,10 +153,10 @@ export async function POST(req: NextRequest) {
     {
       const { error: deploymentRecordError } = await sb.from('deployments').insert({
         project_id: projectId,
-        user_id:    user.id,
-        url:        liveUrl,
-        platform:   'cloudflare',
-        slug,
+        user_id: user.id,
+        provider: 'cloudflare',
+        deploy_url: liveUrl,
+        deploy_status: 'success',
         deployed_at: new Date().toISOString(),
       })
       const { error: projectUpdateError } = await sb
@@ -177,33 +189,39 @@ export async function POST(req: NextRequest) {
 }
 
 // ─── Direct upload via multipart form ─────────────────────────────────────────
-async function deployDirect(slug: string, html: string): Promise<{ ok: boolean; url?: string; error?: string }> {
+async function deployDirect(
+  slug: string,
+  pages: Array<{ path: string; html: string }>,
+  projectId: string,
+  formEndpoint?: string,
+): Promise<{ ok: boolean; url?: string; error?: string }> {
   try {
-    const htmlHash = await hashString(html)
-
+    const formBridge = formEndpoint ? (() => {
+      const config = JSON.stringify({ projectId, endpoint: formEndpoint }).replace(/</g, '\\u003c')
+      return '<script>(function(){const cfg=' + config + ';document.addEventListener("submit",async function(event){const form=event.target;if(!(form instanceof HTMLFormElement)||!form.hasAttribute("data-novux-form"))return;event.preventDefault();const button=event.submitter instanceof HTMLButtonElement?event.submitter:form.querySelector("button[type=submit],input[type=submit]");if(button)button.disabled=true;let status=form.querySelector("[data-novux-status]");if(!status){status=document.createElement("p");status.setAttribute("data-novux-status","");status.setAttribute("role","status");form.appendChild(status)}status.textContent="Sending…";const payload={};new FormData(form).forEach((value,key)=>{if(typeof value==="string")payload[key]=value});try{const response=await fetch(cfg.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId:cfg.projectId,submissionType:form.dataset.novuxType||"contact",sourcePath:location.pathname,payload})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Submission failed");status.textContent="Thank you. Your submission has been received.";form.reset()}catch(error){status.textContent=error instanceof Error?error.message:"Could not submit the form. Please try again."}finally{if(button)button.disabled=false}})})();</script>'
+    })() : ''
+    const files = await Promise.all(pages.map(async page => {
+      const normalizedPath = page.path === '/' ? '/index.html' : page.path.replace(/\/$/, '') + '/index.html'
+      const html = formBridge ? page.html.replace(/<\/body\s*>/i, formBridge + '</body>') : page.html
+      return { path: normalizedPath, html, hash: await hashString(html) }
+    }))
+    const manifest = Object.fromEntries(files.map(file => [file.path, file.hash]))
     const form = new FormData()
-    form.append('manifest', JSON.stringify({ '/index.html': htmlHash }))
-    form.append(
-      htmlHash,
-      new Blob([html], { type: 'text/html' }),
-      'index.html',
-    )
-
-    const res = await fetch(
-      `${CF_BASE}/pages/projects/${slug}/deployments`,
-      {
-        method:  'POST',
-        headers: { 'Authorization': `Bearer ${CF_TOKEN}` },
-        body:    form,
-      },
-    )
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}))
-      return { ok: false, error: err.errors?.[0]?.message ?? `CF error ${res.status}` }
+    form.append('manifest', JSON.stringify(manifest))
+    for (const file of files) {
+      form.append(file.hash, new Blob([file.html], { type: 'text/html' }), file.path.replace(/^\//, ''))
     }
 
-    return { ok: true, url: `https://${slug}.pages.dev` }
+    const res = await fetch(CF_BASE + '/pages/projects/' + slug + '/deployments', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + CF_TOKEN },
+      body: form,
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      return { ok: false, error: err.errors?.[0]?.message ?? 'CF error ' + res.status }
+    }
+    return { ok: true, url: 'https://' + slug + '.pages.dev' }
   } catch (err) {
     return { ok: false, error: String(err) }
   }

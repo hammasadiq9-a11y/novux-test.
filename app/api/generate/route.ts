@@ -167,7 +167,7 @@ ${JSON.stringify(blueprint, null, 2)}
 TRUST AND EVIDENCE
 No permissioned customer review content was supplied. Do not create testimonials, review quotes, star ratings, client logos, statistics, awards, credentials or implied social proof.
 
-Build a complete, distinctive website for ${brief.businessName}. Make the page architecture appropriate to this business rather than forcing a fixed section list. Prioritise the primary action while keeping every claim grounded in the supplied information. If contact details, prices, opening hours, addresses, product inventory or booking integrations were not supplied, do not fabricate them. Do not present a non-functional form or button as operational. If a feature requires a backend that is not available, make that limitation clear in the interface or use a working contact link only when a real contact destination was supplied.`
+Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Create 3 to 5 genuinely different pages with separate page-specific content and navigation. Include Home at /, then choose the most useful pages for this business (for example About, Services or Menu, Products, FAQ, Contact, Booking). Avoid filler pages. Every page must be a complete standalone HTML document with consistent shared branding and working relative navigation links. Prioritise the primary action while keeping every claim grounded in supplied information. If contact details, prices, opening hours, addresses, product inventory or booking integrations were not supplied, do not fabricate them. Do not present a non-functional form or button as operational. For genuine contact, booking or quote forms, add data-novux-form to the form element, set data-novux-type to contact, booking or quote, give every field a meaningful name, and include a visually-hidden honeypot input named website. Do not claim email notifications or calendar scheduling; submissions are securely stored for the site owner to review. If a feature requires a backend that is not available, label it honestly.\n\nOUTPUT CONTRACT: Return ONLY valid JSON, no Markdown fences, using exactly this shape: {\"pages\":[{\"id\":\"home\",\"path\":\"/\",\"title\":\"Home\",\"html\":\"<!doctype html>...\",\"seo\":{\"title\":\"...\",\"description\":\"...\"}}]}. Include 3-5 pages. Each html value must be complete HTML escaped as a JSON string. Use unique lowercase URL paths, one home page at /. Ensure navigation hrefs point to the page paths. Keep the total response concise enough to finish completely.`
 
   let reservationHeld = true
   const releaseReservation = async () => {
@@ -196,6 +196,7 @@ Build a complete, distinctive website for ${brief.businessName}. Make the page a
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
           generationConfig: {
             maxOutputTokens: 32768,
+            responseMimeType: 'application/json',
             temperature: 0.75,
             thinkingConfig: { thinkingBudget: 1024 },
           },
@@ -220,37 +221,53 @@ Build a complete, distinctive website for ${brief.businessName}. Make the page a
       }, { status: 502 })
     }
 
-    const html = candidate?.content?.parts
+    const rawOutput = candidate?.content?.parts
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
-    const clean = html
-      .replace(/^\x60{3}html\n?/i, '')
-      .replace(/\n?\x60{3}$/i, '')
-      .trim()
-
-    if (!validateHtml(clean, MAX_GENERATED_HTML)) {
+    let pages: Array<{ id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }>
+    try {
+      const parsed = JSON.parse(rawOutput.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
+      pages = parsed.pages
+      if (!Array.isArray(pages) || pages.length < 3 || pages.length > 5) throw new Error('Invalid page count')
+    } catch {
       await releaseReservation()
-      return NextResponse.json({ error: 'The website generator returned incomplete HTML. Please try again.' }, { status: 502 })
+      return NextResponse.json({ error: 'The website generator returned an incomplete multi-page project. Please try again.' }, { status: 502 })
     }
 
-    const qualityAudit = auditGeneratedHtml(clean)
-    if (qualityAudit.score < 70 || hasCriticalGenerationSafetyFailures(qualityAudit)) {
-      console.warn('Generated website failed quality checks:', qualityAudit.warnings)
+    const paths = pages.map(page => page?.path)
+    const ids = pages.map(page => page?.id)
+    const homePage = pages.find(page => page?.path === '/')
+    const validPages = pages.every(page =>
+      page && typeof page.id === 'string' && /^[a-z0-9-]{1,60}$/.test(page.id) &&
+      typeof page.path === 'string' && /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(page.path) &&
+      typeof page.title === 'string' && page.title.length > 0 && page.title.length <= 120 &&
+      typeof page.html === 'string' && validateHtml(page.html, MAX_GENERATED_HTML)
+    )
+    if (!validPages || !homePage || new Set(paths).size !== paths.length || new Set(ids).size !== ids.length) {
+      await releaseReservation()
+      return NextResponse.json({ error: 'The generated pages failed project validation. Please try again.' }, { status: 502 })
+    }
+
+    const audits = pages.map(page => ({ path: page.path, audit: auditGeneratedHtml(page.html) }))
+    const failedAudit = audits.find(item => item.audit.score < 70 || hasCriticalGenerationSafetyFailures(item.audit))
+    if (failedAudit) {
+      console.warn('Generated page failed quality checks:', failedAudit.path, failedAudit.audit.warnings)
       await releaseReservation()
       return NextResponse.json({
-        error: 'The generated website did not pass the quality checks. Please try again.',
-        qualityWarnings: qualityAudit.warnings,
+        error: 'One or more generated pages did not pass quality checks. Please try again.',
+        qualityWarnings: failedAudit.audit.warnings,
       }, { status: 502 })
     }
 
     reservationHeld = false
     return NextResponse.json({
-      html: clean,
-      state,
+      html: homePage.html,
+      pages,
+      state: { ...state, pages: pages.map(page => ({ id: page.id, path: page.path, title: page.title })) },
       quality: {
-        structuralScore: qualityAudit.score,
-        warnings: qualityAudit.warnings,
-        checks: qualityAudit.checks,
+        structuralScore: Math.min(...audits.map(item => item.audit.score)),
+        pageScores: audits.map(item => ({ path: item.path, score: item.audit.score })),
+        warnings: audits.flatMap(item => item.audit.warnings.map(warning => ({ path: item.path, warning }))),
       },
     })
   } catch (err) {

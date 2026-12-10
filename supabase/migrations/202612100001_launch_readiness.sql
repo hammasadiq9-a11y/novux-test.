@@ -1,14 +1,15 @@
 -- Novux launch-readiness primitives.
--- Run this migration in Supabase before deploying the matching application code.
+-- Compatible with the existing Novux database schema.
 
+-- The existing project already uses rate_key as the primary key. Keep that
+-- column name so this migration works on both existing and fresh databases.
 CREATE TABLE IF NOT EXISTS public.api_rate_limits (
-  key text PRIMARY KEY,
+  rate_key text PRIMARY KEY,
   request_count integer NOT NULL DEFAULT 0 CHECK (request_count >= 0),
-  window_started_at timestamptz NOT NULL,
-  expires_at timestamptz NOT NULL
+  window_started_at timestamptz NOT NULL
 );
-CREATE INDEX IF NOT EXISTS api_rate_limits_expires_at_idx
-  ON public.api_rate_limits (expires_at);
+CREATE INDEX IF NOT EXISTS api_rate_limits_window_started_at_idx
+  ON public.api_rate_limits (window_started_at);
 
 ALTER TABLE public.api_rate_limits ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.api_rate_limits FROM PUBLIC, anon, authenticated;
@@ -26,31 +27,26 @@ SET search_path = public
 AS $$
 DECLARE
   v_count integer;
-  v_window integer := GREATEST(1, LEAST(p_window_seconds, 86400));
 BEGIN
   IF p_key IS NULL OR length(p_key) < 1 OR length(p_key) > 240
-     OR p_limit < 1 OR p_limit > 10000 THEN
+     OR p_limit < 1 OR p_limit > 10000
+     OR p_window_seconds < 1 OR p_window_seconds > 86400 THEN
     RETURN false;
   END IF;
 
-  INSERT INTO public.api_rate_limits (key, request_count, window_started_at, expires_at)
-  VALUES (p_key, 1, now(), now() + make_interval(secs => v_window))
-  ON CONFLICT (key) DO UPDATE
+  INSERT INTO public.api_rate_limits (rate_key, request_count, window_started_at)
+  VALUES (p_key, 1, now())
+  ON CONFLICT (rate_key) DO UPDATE
   SET
     request_count = CASE
-      WHEN public.api_rate_limits.window_started_at + make_interval(secs => v_window) <= now()
+      WHEN public.api_rate_limits.window_started_at + make_interval(secs => p_window_seconds) <= now()
         THEN 1
-      ELSE public.api_rate_limits.request_count + 1
+      ELSE LEAST(public.api_rate_limits.request_count + 1, p_limit + 1)
     END,
     window_started_at = CASE
-      WHEN public.api_rate_limits.window_started_at + make_interval(secs => v_window) <= now()
+      WHEN public.api_rate_limits.window_started_at + make_interval(secs => p_window_seconds) <= now()
         THEN now()
       ELSE public.api_rate_limits.window_started_at
-    END,
-    expires_at = CASE
-      WHEN public.api_rate_limits.window_started_at + make_interval(secs => v_window) <= now()
-        THEN now() + make_interval(secs => v_window)
-      ELSE public.api_rate_limits.expires_at
     END
   RETURNING request_count INTO v_count;
 
@@ -61,21 +57,20 @@ $$;
 REVOKE ALL ON FUNCTION public.consume_api_rate_limit(text, integer, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.consume_api_rate_limit(text, integer, integer) TO service_role;
 
-CREATE TABLE IF NOT EXISTS public.generation_batches (
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  batch_id uuid NOT NULL,
-  variation_slots integer[] NOT NULL DEFAULT '{}',
-  created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (user_id, batch_id)
-);
-CREATE INDEX IF NOT EXISTS generation_batches_created_at_idx
-  ON public.generation_batches (created_at);
-CREATE INDEX IF NOT EXISTS generation_batches_user_created_at_idx
-  ON public.generation_batches (user_id, created_at DESC);
+-- Columns required by the authenticated project, preview and publishing APIs.
+ALTER TABLE public.projects
+  ADD COLUMN IF NOT EXISTS html text,
+  ADD COLUMN IF NOT EXISTS city text,
+  ADD COLUMN IF NOT EXISTS offering text,
+  ADD COLUMN IF NOT EXISTS target_customer text,
+  ADD COLUMN IF NOT EXISTS goal text,
+  ADD COLUMN IF NOT EXISTS project_status text NOT NULL DEFAULT 'draft',
+  ADD COLUMN IF NOT EXISTS preview_token text,
+  ADD COLUMN IF NOT EXISTS preview_expires_at timestamptz;
 
-ALTER TABLE public.generation_batches ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.generation_batches FROM PUBLIC, anon, authenticated;
-GRANT ALL ON public.generation_batches TO service_role;
+CREATE UNIQUE INDEX IF NOT EXISTS projects_preview_token_unique
+  ON public.projects (preview_token)
+  WHERE preview_token IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.reserve_generation_batch(
   p_user_id uuid,
@@ -224,7 +219,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_slots integer[];
   v_remaining integer[];
@@ -265,7 +260,7 @@ BEGIN
 
   RETURN true;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid, integer) TO service_role;
 

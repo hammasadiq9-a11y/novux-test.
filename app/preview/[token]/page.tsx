@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { notFound } from 'next/navigation'
+import { rewritePreviewLinks } from '@/lib/projects/preview'
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -10,7 +11,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
   const { token } = await params
   const { data: project } = await supabase
     .from('projects')
-    .select('name, html, preview_expires_at, created_at')
+    .select('name, html, pages, preview_expires_at, created_at')
     .eq('preview_token', token)
     .single()
 
@@ -29,6 +30,9 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
       </div>
     )
   }
+
+  const homePage = Array.isArray(project.pages) ? project.pages.find((page: { path?: string }) => page.path === '/') : null
+  const previewHtml = rewritePreviewLinks(homePage?.html ?? project.html ?? '', token)
 
   return (
     <>
@@ -50,7 +54,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ token:
       {/* Render generated HTML in an isolated sandbox so site scripts cannot access the Novux page. */}
       <iframe
         title={project.name}
-        srcDoc={project.html}
+        srcDoc={previewHtml}
         sandbox="allow-scripts allow-forms allow-popups allow-modals"
         style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 'none', zIndex: 1 }}
       />

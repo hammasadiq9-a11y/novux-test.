@@ -24,9 +24,11 @@ Create the Pro and Agency recurring plans in the same Paystack environment as th
 ## Supabase
 
 1. Apply `supabase/migrations/202612100001_launch_readiness.sql`.
-2. Confirm the service-role key is only available to server-side code.
-3. Confirm the project has the existing `profiles`, `projects`, `deployments`, and `siteiq_reports` tables expected by the app.
-4. Verify RLS policies in the Supabase dashboard. The migration intentionally keeps rate-limit, billing, and generation-reservation tables inaccessible to browser roles.
+2. Apply `supabase/migrations/202612100002_multipage_projects.sql`.
+3. Apply `supabase/migrations/202612100003_generation_batches.sql`.
+4. Confirm the service-role key is only available to server-side code.
+5. Confirm the project has the existing `profiles`, `projects`, `deployments`, and `siteiq_reports` tables expected by the app.
+6. Verify RLS policies in the Supabase dashboard. Rate-limit, billing, generation-reservation, and form-submission tables are intentionally inaccessible to browser roles.
 
 ## Paystack
 
