@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const { data: subscription, error } = await sb.from('billing_subscriptions')
     .select('id, subscription_code, email_token')
     .eq('user_id', user.id)
-    .eq('status', 'active')
+    .in('status', ['active', 'attention'])
     .not('subscription_code', 'is', null)
     .not('email_token', 'is', null)
     .order('created_at', { ascending: false })
