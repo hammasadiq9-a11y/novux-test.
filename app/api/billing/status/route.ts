@@ -20,5 +20,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Could not load billing status.' }, { status: 500 })
   }
 
-  return NextResponse.json({ plan: profile?.plan ?? 'free', subscriptions: subscriptions ?? [] })
+  const orderedSubscriptions = [...(subscriptions ?? [])].sort((a, b) => {
+    const priority = (status: string) => status === 'active' ? 0 : status === 'non-renewing' ? 1 : status === 'attention' ? 2 : status === 'pending' ? 3 : 4
+    return priority(a.status) - priority(b.status) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
+
+  return NextResponse.json({ plan: profile?.plan ?? 'free', subscriptions: orderedSubscriptions })
 }
