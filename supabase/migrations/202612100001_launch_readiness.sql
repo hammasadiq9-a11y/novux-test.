@@ -177,3 +177,7 @@ GRANT ALL ON public.billing_events TO service_role;
 -- Existing preview routes already enforce this timestamp when it is present.
 -- Existing rows remain unchanged; new saves set a seven-day expiry in the API.
 NOTIFY pgrst, 'reload schema';
+
+ALTER TABLE public.billing_subscriptions
+  ADD COLUMN IF NOT EXISTS amount bigint,
+  ADD COLUMN IF NOT EXISTS currency text;
