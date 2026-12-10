@@ -6,7 +6,8 @@ import IntelligenceClient from './intelligence-client'
 import { supabase } from '@/lib/supabase'
 
 type Page = { id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }
-type Submission = { id: string; submission_type: string; payload: Record<string, string>; source_path: string; created_at: string }\ntype ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> }; submissions: Submission[] }
+type Submission = { id: string; submission_type: string; payload: Record<string, string>; source_path: string; created_at: string }
+type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> }; submissions: Submission[] }
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
@@ -14,7 +15,8 @@ function escapeHtml(value: string) {
 
 export default function StudioClient({ projectId }: { projectId: string }) {
   const [projectName, setProjectName] = useState('Your website')
-  const [pages, setPages] = useState<Page[]>([])\n  const [submissions, setSubmissions] = useState<Submission[]>([])
+  const [pages, setPages] = useState<Page[]>([])
+  const [submissions, setSubmissions] = useState<Submission[]>([])
   const [activeId, setActiveId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
