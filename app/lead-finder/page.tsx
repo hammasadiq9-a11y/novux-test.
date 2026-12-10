@@ -87,7 +87,7 @@ function Stars({ rating }: { rating: number }) {
 function ReviewsPanel({ reviews }: { reviews: Review[] }) {
   if (!reviews.length) return (
     <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.75rem', color: 'var(--muted)', fontStyle: 'italic', padding: '0.5rem 0' }}>
-      No reviews fetched.
+      Google review text is not imported into Novux. Open the business profile to read full reviews.
     </p>
   )
 
