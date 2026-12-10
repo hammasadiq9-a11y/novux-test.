@@ -211,6 +211,64 @@ GRANT ALL ON public.billing_events TO service_role;
 
 -- Existing preview routes already enforce this timestamp when it is present.
 -- Existing rows remain unchanged; new saves set a seven-day expiry in the API.
+
+
+-- Release only the failed variation. A successful sibling variation keeps
+-- the shared brief reservation and its quota charge.
+CREATE OR REPLACE FUNCTION public.release_generation_batch(
+  p_user_id uuid,
+  p_batch_id uuid,
+  p_variation_index integer
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_slots integer[];
+  v_remaining integer[];
+BEGIN
+  IF p_user_id IS NULL OR p_batch_id IS NULL OR p_variation_index NOT IN (1, 2) THEN
+    RETURN false;
+  END IF;
+
+  PERFORM 1 FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  SELECT variation_slots INTO v_slots
+    FROM public.generation_batches
+    WHERE user_id = p_user_id AND batch_id = p_batch_id
+    FOR UPDATE;
+  IF NOT FOUND OR NOT (p_variation_index = ANY(v_slots)) THEN
+    RETURN false;
+  END IF;
+
+  SELECT COALESCE(array_agg(slot), ARRAY[]::integer[])
+    INTO v_remaining
+    FROM unnest(v_slots) AS slots(slot)
+    WHERE slot <> p_variation_index;
+
+  IF cardinality(v_remaining) = 0 THEN
+    DELETE FROM public.generation_batches
+      WHERE user_id = p_user_id AND batch_id = p_batch_id;
+    UPDATE public.profiles
+      SET generations_used = GREATEST(COALESCE(generations_used, 0) - 1, 0)
+      WHERE id = p_user_id;
+  ELSE
+    UPDATE public.generation_batches
+      SET variation_slots = v_remaining
+      WHERE user_id = p_user_id AND batch_id = p_batch_id;
+  END IF;
+
+  RETURN true;
+END;
+$;
+REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid, integer) TO service_role;
+
 NOTIFY pgrst, 'reload schema';
 
 ALTER TABLE public.billing_subscriptions
