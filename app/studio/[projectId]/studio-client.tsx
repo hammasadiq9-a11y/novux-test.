@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import IntelligenceClient from './intelligence-client'
 import { supabase } from '@/lib/supabase'
@@ -8,6 +8,11 @@ import { supabase } from '@/lib/supabase'
 type Page = { id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }
 type Submission = { id: string; submission_type: string; payload: Record<string, string>; source_path: string; created_at: string }
 type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> }; submissions: Submission[] }
+
+function editablePreview(html: string) {
+  const bridge = '<script>document.designMode="on";window.addEventListener("message",function(event){if(event.data&&event.data.type==="novux:export-html"){parent.postMessage({type:"novux:visual-edit",html:document.documentElement.outerHTML},"*")}})</script>'
+  return html.replace(/<\/body\s*>/i, bridge + '</body>')
+}
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
@@ -23,6 +28,7 @@ export default function StudioClient({ projectId }: { projectId: string }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editMode, setEditMode] = useState<'preview' | 'source'>('preview')
+  const previewRef = useRef<HTMLIFrameElement>(null)
 
   const activePage = useMemo(() => pages.find(page => page.id === activeId) ?? pages[0], [pages, activeId])
 
@@ -45,6 +51,21 @@ export default function StudioClient({ projectId }: { projectId: string }) {
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [projectId])
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      if (event.source !== previewRef.current?.contentWindow) return
+      if (event.data?.type !== 'novux:visual-edit' || typeof event.data.html !== 'string') return
+      if (event.data.html.length > 600_000) {
+        setError('This page is too large to save.')
+        return
+      }
+      setPages(current => current.map(page => page.id === activeId ? { ...page, html: event.data.html } : page))
+      setNotice('Visual edits applied. Save changes to keep them.')
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [activeId])
 
   const updatePage = useCallback((patch: Partial<Page>) => {
     if (!activePage) return
@@ -105,7 +126,7 @@ export default function StudioClient({ projectId }: { projectId: string }) {
       <section className="min-w-0 p-4 md:p-6">
         {activePage ? <><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">{activePage.title}</h2><p className="text-xs text-white/40">{activePage.path}</p></div><label className="text-xs text-white/50">Page title <input value={activePage.title} onChange={event => updatePage({ title: event.target.value })} className="ml-2 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-white" /></label></div>
           {editMode === 'preview'
-            ? <iframe title={activePage.title} srcDoc={activePage.html} sandbox="allow-scripts allow-forms allow-popups" className="h-[75vh] w-full rounded-xl border border-white/10 bg-white" />
+            ? <><p className="mb-2 text-xs text-white/40">Click and edit text directly in the preview, then select Apply visual edits before saving.</p><iframe ref={previewRef} title={activePage.title} srcDoc={editablePreview(activePage.html)} sandbox="allow-scripts allow-forms allow-popups" className="h-[75vh] w-full rounded-xl border border-white/10 bg-white" /></>
             : <textarea aria-label="Page HTML source" value={activePage.html} onChange={event => updatePage({ html: event.target.value })} spellCheck={false} className="min-h-[75vh] w-full resize-y rounded-xl border border-white/10 bg-[#111114] p-4 font-mono text-xs leading-6 text-white/90 outline-none focus:border-lime-300/60" />}
         </> : <p className="text-white/50">This project has no pages yet.</p>}
         <IntelligenceClient projectId={projectId} />
