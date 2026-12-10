@@ -219,7 +219,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_slots integer[];
   v_remaining integer[];
@@ -260,7 +260,7 @@ BEGIN
 
   RETURN true;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.release_generation_batch(uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.release_generation_batch(uuid, uuid, integer) TO service_role;
 
