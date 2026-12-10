@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
 
   const { name, template, html, state, city, offering, targetCustomer, goal, brandFeel } = body
   const preview_token = randomBytes(24).toString('hex')
+  const preview_expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
 
   const { data, error } = await supabase.from('projects').insert({
     user_id: user.id,
@@ -29,6 +30,7 @@ export async function POST(req: NextRequest) {
     brand_feel: typeof brandFeel === 'string' ? brandFeel.slice(0, 200) : '',
     project_status: 'draft',
     preview_token,
+    preview_expires_at,
   }).select().single()
 
   if (error) {
@@ -64,7 +66,7 @@ export async function PATCH(req: NextRequest) {
 
   const { data, error } = await supabase
     .from('projects')
-    .update({ html: body.html })
+    .update({ html: body.html, preview_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() })
     .eq('id', body.projectId)
     .eq('user_id', user.id)
     .select('id')
