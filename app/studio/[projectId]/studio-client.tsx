@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import IntelligenceClient from './intelligence-client'
 
 type Page = { id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }
 type ProjectResponse = { project: { id: string; name: string }; site: { pages: Page[]; settings: Record<string, unknown> } }
@@ -104,6 +105,7 @@ export default function StudioClient({ projectId }: { projectId: string }) {
             ? <iframe title={activePage.title} srcDoc={activePage.html} sandbox="allow-scripts allow-forms allow-popups" className="h-[75vh] w-full rounded-xl border border-white/10 bg-white" />
             : <textarea aria-label="Page HTML source" value={source} onChange={event => { setSource(event.target.value); updatePage({ html: event.target.value }) }} spellCheck={false} className="min-h-[75vh] w-full resize-y rounded-xl border border-white/10 bg-[#111114] p-4 font-mono text-xs leading-6 text-white/90 outline-none focus:border-lime-300/60" />}
         </> : <p className="text-white/50">This project has no pages yet.</p>}
+        <IntelligenceClient projectId={projectId} />
       </section>
     </div>
   </main>
