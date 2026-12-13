@@ -10,6 +10,7 @@ import {
 } from '@/lib/server-auth'
 import {
   auditGeneratedHtml,
+  auditGeneratedWebsite,
   hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
@@ -274,13 +275,23 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
 
     const audits = pages.map(page => ({ path: page.path, audit: auditGeneratedHtml(page.html) }))
     const failedAudit = audits.find(item => item.audit.score < 70 || hasCriticalGenerationSafetyFailures(item.audit))
-    if (failedAudit) {
-      console.warn('Generated page failed quality checks:', failedAudit.path, failedAudit.audit.warnings)
+    const websiteAudit = auditGeneratedWebsite(pages)
+    if (failedAudit || websiteAudit.score < 85) {
+      const qualityWarnings = [
+        ...(failedAudit?.audit.warnings ?? []),
+        ...websiteAudit.warnings,
+      ]
+      console.warn('Generated website failed quality checks:', {
+        page: failedAudit?.path,
+        pageWarnings: failedAudit?.audit.warnings ?? [],
+        websiteWarnings: websiteAudit.warnings,
+      })
       await releaseReservation()
       return NextResponse.json({
-        error: 'One or more generated pages did not pass quality checks. Please try again.',
-        qualityWarnings: failedAudit.audit.warnings,
-      }, { status: 502 })
+        error: 'The generated website did not meet Novux quality requirements. Your generation allowance was restored. Please try again.',
+        code: 'WEBSITE_QUALITY_GATE_FAILED',
+        qualityWarnings,
+      }, { status: 422 })
     }
 
     reservationHeld = false
@@ -290,6 +301,8 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
       state: { ...state, pages: pages.map(page => ({ id: page.id, path: page.path, title: page.title })) },
       quality: {
         structuralScore: Math.min(...audits.map(item => item.audit.score)),
+        websiteScore: websiteAudit.score,
+        websiteChecks: websiteAudit.checks,
         pageScores: audits.map(item => ({ path: item.path, score: item.audit.score })),
         warnings: audits.flatMap(item => item.audit.warnings.map(warning => ({ path: item.path, warning }))),
       },
