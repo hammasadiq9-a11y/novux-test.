@@ -182,32 +182,56 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
   }
 
   try {
-    const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        signal: AbortSignal.timeout(90_000),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
-          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            maxOutputTokens: 32768,
-            responseMimeType: 'application/json',
-            temperature: 0.75,
-            thinkingConfig: { thinkingBudget: 1024 },
-          },
-        }),
+    const generationRequest = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
-    )
+      signal: AbortSignal.timeout(90_000),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: buildGenerationSystemPrompt(blueprint) }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          maxOutputTokens: 32768,
+          responseMimeType: 'application/json',
+          temperature: 0.75,
+          thinkingConfig: { thinkingBudget: 1024 },
+        },
+      }),
+    } satisfies RequestInit
 
-    if (!response.ok) {
-      console.error('Gemini generation error:', response.status, await response.text())
+    // Gemini can return transient overload/rate-limit responses. Retry twice
+    // before failing, without consuming the user's generation reservation.
+    let response: Response | null = null
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        generationRequest,
+      )
+      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) break
+      const retryAfter = Number(response.headers.get('retry-after'))
+      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 5_000)
+        : 1_000 * (attempt + 1)
+      await new Promise(resolve => setTimeout(resolve, delayMs))
+    }
+
+    if (!response || !response.ok) {
+      const providerStatus = response?.status ?? 502
+      const providerMessage = response ? await response.text() : 'No response from AI provider'
+      console.error('Gemini generation error:', providerStatus, providerMessage.slice(0, 2_000))
       await releaseReservation()
-      return NextResponse.json({ error: 'Generation failed' }, { status: 502 })
+      if ([429, 500, 502, 503, 504].includes(providerStatus)) {
+        return NextResponse.json({
+          error: 'ai_provider_busy',
+          message: 'The AI service is temporarily busy. Your generation allowance was restored. Please try again shortly.',
+        }, { status: 503 })
+      }
+      return NextResponse.json({
+        error: 'ai_provider_error',
+        message: 'The AI service rejected the request. Please contact support if this continues.',
+      }, { status: 502 })
     }
 
     const data = await response.json()
