@@ -63,11 +63,26 @@ test('structural audit accepts a semantically complete responsive page', () => {
 </head><body><nav aria-label="Main"><a href="#main">Main</a></nav>
 <main id="main"><h1>Make work easier to follow</h1><section id="features" data-section="features"><h2>Features</h2>
 <img src="/feature.webp" alt="Workflow dashboard"></section>
-<form><label for="email">Email</label><input id="email" type="email"></form>
+
 </main></body></html>`
   const audit = auditGeneratedHtml(html)
   assert.equal(audit.score, 100)
   assert.deepEqual(audit.warnings, [])
+})
+
+test('structural audit rejects forms that cannot actually submit', () => {
+  const html = `<!doctype html><html lang="en"><head><title>Contact Northstar</title>
+  <meta name="description" content="Contact Northstar for information about workflow tools and services.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>@media (max-width: 700px) {} @media (prefers-reduced-motion: reduce) {}</style>
+  </head><body><nav aria-label="Main"><a href="#contact">Contact</a></nav>
+  <main><h1>Contact</h1><section id="contact" data-section="contact"><h2>Get in touch</h2>
+  <svg role="img" aria-label="Abstract workflow illustration" viewBox="0 0 10 10"></svg>
+  <form><label for="email">Email</label><input id="email" type="email"></form>
+  </section></main></body></html>`
+  const audit = auditGeneratedHtml(html)
+  assert.equal(audit.checks.noFakeForms, false)
+  assert.equal(hasCriticalGenerationSafetyFailures(audit), true)
 })
 
 test('structural audit flags missing accessibility and responsive foundations', () => {
