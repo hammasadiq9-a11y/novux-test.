@@ -268,6 +268,14 @@ function SiteCard({ site, index, onDelete }: { site: Site; index: number; onDele
           </span>
           <Label style={{ color: site.deployedUrl ? 'var(--success)' : 'var(--muted)', backgroundColor: site.deployedUrl ? 'rgba(74,222,128,0.08)' : 'rgba(255,255,255,0.04)', border: `1px solid ${site.deployedUrl ? 'rgba(74,222,128,0.2)' : 'var(--border)'}`, borderRadius: '4px', padding: '0.15rem 0.5rem' }}>{site.deployedUrl ? 'LIVE' : 'DRAFT'}</Label>
         </div>
+        <button
+          onClick={() => router.push(`/studio/${encodeURIComponent(site.id)}`)}
+          style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', marginTop: '1rem', padding: '0.7rem 1rem', border: '1px solid rgba(232,255,71,0.28)', borderRadius: '8px', background: 'var(--accent-dim)', color: 'var(--accent)', cursor: 'pointer', fontFamily: 'var(--f-body)', fontSize: '0.82rem', fontWeight: 700, transition: 'background 180ms, border-color 180ms' }}
+          onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-mid)'; e.currentTarget.style.borderColor = 'var(--accent)' }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'var(--accent-dim)'; e.currentTarget.style.borderColor = 'rgba(232,255,71,0.28)' }}
+        >
+          Open in Studio <span aria-hidden="true">→</span>
+        </button>
       </div>
     </div>
   )

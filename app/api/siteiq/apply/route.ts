@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, rateLimit, validateHtml } from '@/lib/server-auth'
-import { auditGeneratedHtml, hasCriticalGenerationSafetyFailures } from '@/lib/generation/engine'
+import { auditGeneratedHtml, auditGeneratedWebsite, hasCriticalGenerationSafetyFailures, hasCriticalWebsiteFailures } from '@/lib/generation/engine'
 import { normalizeProjectSite } from '@/lib/projects/model'
 
 const MAX_PAGE_HTML = 600_000
@@ -70,6 +70,13 @@ export async function POST(req: NextRequest) {
     }
 
     const updatedPages = site.pages.map(item => item.id === page.id ? { ...item, html } : item)
+    const websiteAudit = auditGeneratedWebsite(updatedPages)
+    if (websiteAudit.score < 85 || hasCriticalWebsiteFailures(websiteAudit)) {
+      return NextResponse.json({
+        error: 'This change would damage the multi-page website structure. The improvement was not saved.',
+        warnings: websiteAudit.warnings,
+      }, { status: 422 })
+    }
     const home = updatedPages.find(item => item.path === '/')
     const { error: updateError } = await db.from('projects').update({
       pages: updatedPages,
@@ -81,7 +88,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'The improvement was generated but could not be saved.' }, { status: 500 })
     }
 
-    return NextResponse.json({ ok: true, page: { id: page.id, path: page.path, title: page.title, html }, quality: { score: audit.score, warnings: audit.warnings } })
+    return NextResponse.json({ ok: true, page: { id: page.id, path: page.path, title: page.title, html }, quality: { score: audit.score, websiteScore: websiteAudit.score, warnings: [...audit.warnings, ...websiteAudit.warnings] } })
   } catch (error) {
     console.error('Website improvement failed:', error)
     return NextResponse.json({ error: 'Could not complete this website improvement.' }, { status: 500 })

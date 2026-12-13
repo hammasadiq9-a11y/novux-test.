@@ -188,13 +188,24 @@ function LoadingView({ count }: { count: number }) {
   )
 }
 
-function VariationPicker({ variations, onPick, onRegenerate }: { variations: string[]; onPick: (html: string) => void; onRegenerate: () => void }) {
+type GeneratedProject = {
+  html: string
+  pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>
+  state: object
+}
+
+function VariationPicker({ projects, onPick, onRegenerate }: {
+  projects: GeneratedProject[]
+  onPick: (project: GeneratedProject) => void
+  onRegenerate: () => void
+}) {
   const headerRef = useRef<HTMLDivElement>(null)
-  const gridRef   = useRef<HTMLDivElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState<number | null>(null)
+  const [activePaths, setActivePaths] = useState<Record<number, string>>({})
   useEffect(() => {
     gsap.fromTo(headerRef.current, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' })
-    gsap.fromTo(gridRef.current!.children, { opacity: 0, y: 40 }, { opacity: 1, y: 0, stagger: 0.15, delay: 0.2, duration: 0.65, ease: 'power3.out' })
+    if (gridRef.current) gsap.fromTo(gridRef.current.children, { opacity: 0, y: 40 }, { opacity: 1, y: 0, stagger: 0.15, delay: 0.2, duration: 0.65, ease: 'power3.out' })
   }, [])
   const SCALE = 0.21, IFRAME_W = 1280, IFRAME_H = 900, CONT_H = IFRAME_H * SCALE
   return (
@@ -202,39 +213,53 @@ function VariationPicker({ variations, onPick, onRegenerate }: { variations: str
       <style>{FONTS}</style>
       <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
         <div ref={headerRef} style={{ marginBottom: '4rem', opacity: 0 }}>
-          <Label style={{ display: 'block', marginBottom: '1rem' }}>STEP 7 — CHOOSE YOUR VARIATION</Label>
+          <Label style={{ display: 'block', marginBottom: '1rem' }}>STEP 7 — REVIEW YOUR COMPLETE WEBSITES</Label>
           <Rule style={{ marginBottom: '2rem' }} />
           <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.5rem, 6vw, 5rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, color: 'var(--text)' }}>
-            {variations.length === 1 ? 'Your site.' : 'Two sites.'}<br /><span style={{ color: 'var(--accent)' }}>{variations.length === 1 ? 'Ready to go.' : 'Pick one.'}</span>
+            {projects.length === 1 ? 'Your website.' : 'Two complete sites.'}<br /><span style={{ color: 'var(--accent)' }}>{projects.length === 1 ? 'Review every page.' : 'Compare every page.'}</span>
           </h2>
+          <p style={{ marginTop: '1rem', maxWidth: '620px', color: 'var(--muted)', fontFamily: 'var(--f-body)', fontSize: '0.9rem', lineHeight: 1.7 }}>
+            Switch between pages inside each variation before choosing. You are selecting the complete multi-page website, not just its homepage.
+          </p>
         </div>
-        <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(2, variations.length)}, minmax(0, 1fr))`, gap: '1.5rem', marginBottom: '3rem' }}>
-          {variations.map((html, i) => (
-            <div key={i} onClick={() => onPick(html)} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}
-              style={{ borderRadius: '16px', overflow: 'hidden', border: `1px solid ${hovered === i ? 'rgba(232,255,71,0.35)' : 'var(--border)'}`, backgroundColor: 'var(--surface)', cursor: 'pointer', transition: 'border-color 250ms, transform 300ms', transform: hovered === i ? 'translateY(-6px)' : 'translateY(0)', opacity: 0 }}>
-              <div style={{ backgroundColor: 'var(--surface2)', padding: '0.7rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                {['rgba(255,100,100,0.5)', 'rgba(255,200,50,0.5)', 'rgba(100,220,100,0.5)'].map((c, j) => <div key={j} style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: c }} />)}
-                <div style={{ flex: 1, height: '20px', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: '4px', marginLeft: '0.5rem', display: 'flex', alignItems: 'center', paddingLeft: '0.5rem' }}>
-                  <span style={{ fontFamily: 'monospace', fontSize: '0.6rem', color: 'rgba(255,255,255,0.18)' }}>variation-{i + 1}.novux.app</span>
-                </div>
-              </div>
-              <div style={{ width: '100%', height: `${CONT_H}px`, overflow: 'hidden', position: 'relative', backgroundColor: '#000' }}>
-                <iframe srcDoc={html} sandbox="allow-scripts allow-forms allow-popups allow-modals" style={{ width: `${IFRAME_W}px`, height: `${IFRAME_H}px`, border: 'none', transform: `scale(${SCALE})`, transformOrigin: 'top left', pointerEvents: 'none' }} title={`Variation ${i + 1}`} />
-                {hovered === i && (
-                  <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <div style={{ backgroundColor: 'var(--accent)', color: '#000', fontFamily: 'var(--f-body)', fontWeight: 700, fontSize: '0.85rem', padding: '0.65rem 1.75rem', borderRadius: '8px' }}>Select this variation →</div>
+        <div ref={gridRef} style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(2, projects.length)}, minmax(0, 1fr))`, gap: '1.5rem', marginBottom: '3rem' }}>
+          {projects.map((project, i) => {
+            const activePage = project.pages.find(page => page.path === (activePaths[i] ?? '/')) ?? project.pages[0]
+            return (
+              <div key={i} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}
+                style={{ borderRadius: '16px', overflow: 'hidden', border: `1px solid ${hovered === i ? 'rgba(232,255,71,0.35)' : 'var(--border)'}`, backgroundColor: 'var(--surface)', transition: 'border-color 250ms, transform 300ms', transform: hovered === i ? 'translateY(-4px)' : 'translateY(0)', opacity: 0 }}>
+                <div style={{ backgroundColor: 'var(--surface2)', padding: '0.7rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  {['rgba(255,100,100,0.5)', 'rgba(255,200,50,0.5)', 'rgba(100,220,100,0.5)'].map((color, j) => <div key={j} style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: color }} />)}
+                  <div style={{ flex: 1, height: '20px', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: '4px', marginLeft: '0.5rem', display: 'flex', alignItems: 'center', paddingLeft: '0.5rem' }}>
+                    <span style={{ fontFamily: 'monospace', fontSize: '0.6rem', color: 'rgba(255,255,255,0.4)' }}>Variation {i + 1} · {activePage?.path ?? '/'}</span>
                   </div>
-                )}
-              </div>
-              <div style={{ padding: '1rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border)' }}>
-                <div>
-                  <p style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text)' }}>Variation {i + 1}</p>
-                  <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', color: 'var(--muted)', marginTop: '0.1rem' }}>Unique layout · unique copy</p>
                 </div>
-                <Btn variant={hovered === i ? 'accent' : 'ghost'} size="sm" onClick={() => onPick(html)}>Select</Btn>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', padding: '0.65rem 0.8rem', borderBottom: '1px solid var(--border)' }}>
+                  {project.pages.map(page => (
+                    <button key={page.id} type="button" onClick={() => setActivePaths(current => ({ ...current, [i]: page.path }))}
+                      style={{ border: `1px solid ${(activePaths[i] ?? '/') === page.path ? 'var(--accent-mid)' : 'var(--border)'}`, borderRadius: '6px', padding: '0.3rem 0.55rem', background: (activePaths[i] ?? '/') === page.path ? 'var(--accent-dim)' : 'transparent', color: (activePaths[i] ?? '/') === page.path ? 'var(--accent)' : 'var(--muted)', fontFamily: 'var(--f-body)', fontSize: '0.68rem', cursor: 'pointer' }}>
+                      {page.title}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ width: '100%', height: `${CONT_H}px`, overflow: 'hidden', position: 'relative', backgroundColor: '#000' }}>
+                  <iframe srcDoc={activePage?.html ?? project.html} sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                    style={{ width: `${IFRAME_W}px`, height: `${IFRAME_H}px`, border: 'none', transform: `scale(${SCALE})`, transformOrigin: 'top left', pointerEvents: 'none' }}
+                    title={`Variation ${i + 1}: ${activePage?.title ?? 'Home'}`} />
+                  {hovered === i && (
+                    <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.12)', pointerEvents: 'none' }} />
+                  )}
+                </div>
+                <div style={{ padding: '1rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--border)' }}>
+                  <div>
+                    <p style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.875rem', color: 'var(--text)' }}>Variation {i + 1}</p>
+                    <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.72rem', color: 'var(--muted)', marginTop: '0.1rem' }}>{project.pages.length} pages · select to edit and publish</p>
+                  </div>
+                  <Btn variant={hovered === i ? 'accent' : 'ghost'} size="sm" onClick={() => onPick(project)}>Choose website</Btn>
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
           <button onClick={onRegenerate}
@@ -523,6 +548,7 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: `1px solid ${copyOk ? 'rgba(100,220,130,0.3)' : 'var(--border)'}`, backgroundColor: copyOk ? 'rgba(100,220,130,0.08)' : 'transparent', color: copyOk ? '#6ddc82' : 'var(--muted)', cursor: 'pointer', transition: 'all 200ms' }}>
               {copyOk ? '✓ Copied' : '⎋ Share'}
             </button>
+            {projectId && <a href={`/studio/${projectId}`} style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: '1px solid var(--accent-mid)', backgroundColor: 'var(--accent-dim)', color: 'var(--accent)', textDecoration: 'none' }}>Full website studio</a>}
             <button onClick={() => setShowChat(v => !v)}
               style={{ fontFamily: 'var(--f-body)', fontWeight: 600, fontSize: '0.75rem', padding: '0.4rem 0.875rem', borderRadius: '8px', border: `1px solid ${showChat ? 'var(--accent-mid)' : 'var(--border)'}`, backgroundColor: showChat ? 'var(--accent-dim)' : 'transparent', color: showChat ? 'var(--accent)' : 'var(--muted)', cursor: 'pointer', transition: 'all 200ms' }}>
               ✦ Revise
@@ -695,9 +721,9 @@ export default function BuilderPage() {
     }
   }
 
-  const handlePick = async (html: string) => {
-    const selected = generatedProjects.find(project => project.html === html)
-    const pages = selected?.pages ?? []
+  const handlePick = async (selected: GeneratedProject) => {
+    const html = selected.html
+    const pages = selected.pages
     setGeneratedCode(html); setStep(9); setSaveError('')
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -708,7 +734,7 @@ export default function BuilderPage() {
       const res = await fetch('/api/projects/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ name: businessName, city, template, html, pages, state: selected?.state ?? currentState, offering, targetCustomer, goal, brandFeel }),
+        body: JSON.stringify({ name: businessName, city, template, html, pages, state: selected.state ?? currentState, offering, targetCustomer, goal, brandFeel }),
       })
       const saved = await res.json().catch(() => ({}))
       if (!res.ok || !saved.project?.id) {
@@ -729,7 +755,7 @@ export default function BuilderPage() {
   }
 
   if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
-  if (step === 8 && variations.length > 0) return <><style>{FONTS}</style><VariationPicker variations={variations} onPick={handlePick} onRegenerate={handleGenerate} /></>
+  if (step === 8 && variations.length > 0) return <><style>{FONTS}</style><VariationPicker projects={generatedProjects} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
   return (

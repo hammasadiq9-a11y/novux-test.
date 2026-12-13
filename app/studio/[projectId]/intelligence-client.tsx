@@ -53,7 +53,7 @@ export default function IntelligenceClient({ projectId, activePath, onApplied }:
 
   return <section className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold">Website intelligence</h2><p className="mt-1 text-sm text-white/45">Review structure and receive evidence-based improvement priorities.</p></div>
+      <div><h2 className="font-semibold">Website intelligence</h2><p className="mt-1 text-sm text-white/45">Review every page&apos;s content, design-system signals, navigation, responsiveness and functionality.</p></div>
       <button onClick={run} disabled={loading} className="rounded-lg bg-lime-300 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">{loading ? 'Reviewing…' : 'Run website review'}</button>
     </div>
     {notice && <p role="status" className="mt-3 text-sm text-lime-200">{notice}</p>}
@@ -67,7 +67,7 @@ export default function IntelligenceClient({ projectId, activePath, onApplied }:
       </article>)}</div>
       {!!analysis.missingPages?.length && <div><h3 className="text-sm font-semibold">Potential missing pages</h3><ul className="mt-2 list-disc pl-5 text-sm text-white/60">{analysis.missingPages.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
       {!!analysis.quickWins?.length && <div><h3 className="text-sm font-semibold">Quick wins</h3><ul className="mt-2 list-disc pl-5 text-sm text-white/60">{analysis.quickWins.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
-      <p className="text-xs text-white/35">This review checks page structure only. It does not have visitor analytics, search-console data or live conversion results.</p>
+      <p className="text-xs text-white/35">This review inspects the saved HTML and CSS source. It does not inspect a rendered screenshot or have visitor analytics, search-console data or live conversion results.</p>
     </div>}
   </section>
 }

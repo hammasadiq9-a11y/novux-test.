@@ -32,6 +32,15 @@ async function ensureProject(slug: string): Promise<{ ok: boolean; error?: strin
   })
 
   if (check.ok) return { ok: true } // already exists
+  // Only create on a genuine not-found response. Auth, permission and
+  // Cloudflare outages must not be mistaken for a missing project.
+  if (check.status !== 404) {
+    const details = await check.json().catch(() => null)
+    return {
+      ok: false,
+      error: details?.errors?.[0]?.message ?? `Cloudflare project lookup failed (HTTP ${check.status})`,
+    }
+  }
 
   // Create it
   const create = await fetch(`${CF_BASE}/pages/projects`, {
@@ -43,9 +52,12 @@ async function ensureProject(slug: string): Promise<{ ok: boolean; error?: strin
     }),
   })
 
-  if (!create.ok) {
-    const err = await create.json()
-    return { ok: false, error: err.errors?.[0]?.message ?? 'Failed to create project' }
+  const createResult = await create.json().catch(() => null)
+  if (!create.ok || createResult?.success === false) {
+    return {
+      ok: false,
+      error: createResult?.errors?.[0]?.message ?? `Cloudflare could not create the Pages project (HTTP ${create.status})`,
+    }
   }
 
   return { ok: true }
@@ -135,9 +147,18 @@ export async function POST(req: NextRequest) {
     // Deploy only the HTML loaded from the project owned by this authenticated user.
     // Never trust HTML supplied in the browser request for a production deployment.
     const hasNovuxForms = pages.some((page: { html: string }) => /<form\b[^>]*data-novux-form/i.test(page.html))
-    const publicSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, '')
-    if (hasNovuxForms && (!publicSiteUrl || !publicSiteUrl.startsWith('https://'))) {
-      return NextResponse.json({ error: 'Configure the secure Novux application URL before deploying websites with forms.' }, { status: 503 })
+    // Prefer the explicitly configured canonical URL. Vercel's project
+    // production URL is a safe fallback for deployments where it is available.
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL
+      || process.env.VERCEL_PROJECT_PRODUCTION_URL
+    const publicSiteUrl = configuredSiteUrl
+      ? (configuredSiteUrl.startsWith('https://') ? configuredSiteUrl : `https://${configuredSiteUrl}`).replace(/\/$/, '')
+      : undefined
+    if (hasNovuxForms && !publicSiteUrl) {
+      return NextResponse.json({
+        error: 'Novux cannot connect this website form to its submission service because the application URL is not configured.',
+        code: 'NOVUX_PUBLIC_URL_MISSING',
+      }, { status: 503 })
     }
     const formEndpoint = hasNovuxForms ? `${publicSiteUrl}/api/public/submissions` : undefined
     const deploy = await deployDirect(slug, pages, projectId, formEndpoint)
@@ -146,9 +167,20 @@ export async function POST(req: NextRequest) {
     }
 
     const liveUrl = deploy.url!
+    const verification = await verifyPublishedSite(liveUrl, pages)
+    if (!verification.ok) {
+      console.error('Cloudflare accepted the deployment, but the live site did not pass URL verification:', verification)
+      return NextResponse.json({
+        error: 'Cloudflare accepted the upload, but Novux could not verify that every page is live yet.',
+        code: 'DEPLOYMENT_VERIFICATION_FAILED',
+        url: liveUrl,
+        failedPath: verification.failedPath,
+        upstreamStatus: verification.status,
+      }, { status: 503 })
+    }
 
-    // 4 — Persist deployment metadata. A database failure must not hide a
-    // successful external deployment; return the live URL and a clear warning.
+    // 4 — Persist deployment metadata only after the public pages respond.
+    // A database failure must not hide a verified external deployment.
     let persistenceWarning: string | undefined
     {
       const { error: deploymentRecordError } = await sb.from('deployments').insert({
@@ -189,6 +221,39 @@ export async function POST(req: NextRequest) {
 }
 
 // ─── Direct upload via multipart form ─────────────────────────────────────────
+async function verifyPublishedSite(
+  baseUrl: string,
+  pages: Array<{ path: string }>,
+): Promise<{ ok: boolean; failedPath?: string; status?: number }> {
+  const paths = [...new Set(pages.map(page => page.path))]
+  for (const path of paths) {
+    const url = new URL(path === '/' ? '/' : `${path.replace(/\/$/, '')}/`, baseUrl).toString()
+    let verified = false
+    let lastStatus = 0
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(8_000),
+          headers: { 'User-Agent': 'Novux-Deployment-Health-Check/1.0' },
+        })
+        lastStatus = response.status
+        const contentType = response.headers.get('content-type') ?? ''
+        if (response.ok && contentType.toLowerCase().includes('text/html')) {
+          verified = true
+          break
+        }
+      } catch {
+        // A new Pages deployment can take a short time to propagate globally.
+      }
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 1_500))
+    }
+    if (!verified) return { ok: false, failedPath: path, status: lastStatus || undefined }
+  }
+  return { ok: true }
+}
+
 async function deployDirect(
   slug: string,
   pages: Array<{ path: string; html: string }>,
@@ -217,9 +282,12 @@ async function deployDirect(
       headers: { 'Authorization': 'Bearer ' + CF_TOKEN },
       body: form,
     })
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}))
-      return { ok: false, error: err.errors?.[0]?.message ?? 'CF error ' + res.status }
+    const result = await res.json().catch(() => null)
+    if (!res.ok || result?.success === false) {
+      return {
+        ok: false,
+        error: result?.errors?.[0]?.message ?? `Cloudflare deployment failed (HTTP ${res.status})`,
+      }
     }
     return { ok: true, url: 'https://' + slug + '.pages.dev' }
   } catch (err) {
