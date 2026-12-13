@@ -151,7 +151,6 @@ export async function POST(req: NextRequest) {
     // production URL is a safe fallback for deployments where it is available.
     const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL
       || process.env.VERCEL_PROJECT_PRODUCTION_URL
-      || process.env.VERCEL_URL
     const publicSiteUrl = configuredSiteUrl
       ? (configuredSiteUrl.startsWith('https://') ? configuredSiteUrl : `https://${configuredSiteUrl}`).replace(/\/$/, '')
       : undefined
@@ -168,9 +167,20 @@ export async function POST(req: NextRequest) {
     }
 
     const liveUrl = deploy.url!
+    const verification = await verifyPublishedSite(liveUrl, pages)
+    if (!verification.ok) {
+      console.error('Cloudflare accepted the deployment, but the live site did not pass URL verification:', verification)
+      return NextResponse.json({
+        error: 'Cloudflare accepted the upload, but Novux could not verify that every page is live yet.',
+        code: 'DEPLOYMENT_VERIFICATION_FAILED',
+        url: liveUrl,
+        failedPath: verification.failedPath,
+        upstreamStatus: verification.status,
+      }, { status: 503 })
+    }
 
-    // 4 — Persist deployment metadata. A database failure must not hide a
-    // successful external deployment; return the live URL and a clear warning.
+    // 4 — Persist deployment metadata only after the public pages respond.
+    // A database failure must not hide a verified external deployment.
     let persistenceWarning: string | undefined
     {
       const { error: deploymentRecordError } = await sb.from('deployments').insert({
@@ -211,6 +221,39 @@ export async function POST(req: NextRequest) {
 }
 
 // ─── Direct upload via multipart form ─────────────────────────────────────────
+async function verifyPublishedSite(
+  baseUrl: string,
+  pages: Array<{ path: string }>,
+): Promise<{ ok: boolean; failedPath?: string; status?: number }> {
+  const paths = [...new Set(pages.map(page => page.path))]
+  for (const path of paths) {
+    const url = new URL(path === '/' ? '/' : `${path.replace(/\\/$/, '')}/`, baseUrl).toString()
+    let verified = false
+    let lastStatus = 0
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(8_000),
+          headers: { 'User-Agent': 'Novux-Deployment-Health-Check/1.0' },
+        })
+        lastStatus = response.status
+        const contentType = response.headers.get('content-type') ?? ''
+        if (response.ok && contentType.toLowerCase().includes('text/html')) {
+          verified = true
+          break
+        }
+      } catch {
+        // A new Pages deployment can take a short time to propagate globally.
+      }
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 1_500))
+    }
+    if (!verified) return { ok: false, failedPath: path, status: lastStatus || undefined }
+  }
+  return { ok: true }
+}
+
 async function deployDirect(
   slug: string,
   pages: Array<{ path: string; html: string }>,
