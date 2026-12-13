@@ -240,7 +240,7 @@ COMMERCIAL DESIGN STANDARD
 - Begin with a deliberate art direction concept. Select a distinctive palette, typography pairing, spacing scale, grid, image treatment, border language and interaction style that work together.
 - Do not default to the same centered hero, three equal cards, gradient background and generic footer. Use varied composition: editorial grids, asymmetry, split layouts, full-bleed imagery, considered whitespace, strong type scale and purposeful section transitions where appropriate.
 - The first viewport must quickly communicate what the business offers, who it serves and what the visitor should do next.
-- Write specific, natural, useful copy. Avoid vague claims such as " 혁신", "best-in-class", "unleash your potential", "where quality meets excellence", or other empty marketing language. Do not repeat the same paragraph across pages.
+- Write specific, natural, useful copy. Avoid vague claims such as "innovative", "best-in-class", "unleash your potential", "where quality meets excellence", or other empty marketing language. Do not repeat the same paragraph across pages.
 - Build realistic page depth. A page should not be only a hero and a row of cards. Include useful explanations, process, comparisons, FAQs or practical details when relevant and supported.
 - Use supplied facts only. Never invent prices, addresses, opening hours, customer numbers, credentials, awards, testimonials, clients, guarantees, product stock or case-study results. Mark unknown business-specific details as editable placeholders only when necessary, and make placeholders obvious to the site owner rather than presenting them as facts.
 - Use relevant, stable image URLs only when known. Never invent image IDs or use broken placeholder services. If no trustworthy image is available, create a considered visual composition with CSS rather than inserting unrelated imagery.
@@ -267,6 +267,125 @@ export type HtmlQualityAudit = {
   score: number
   checks: Record<string, boolean>
   warnings: string[]
+}
+
+export type WebsiteQualityAudit = {
+  score: number
+  checks: {
+    pageCount: boolean
+    uniquePaths: boolean
+    uniquePageTitles: boolean
+    completePageContent: boolean
+    distinctPageContent: boolean
+    internalNavigation: boolean
+    sharedBrandNavigation: boolean
+  }
+  warnings: string[]
+}
+
+function visiblePageText(html: string): string {
+  return html
+    .replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
+    .replace(/<(header|footer|nav)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(?:nbsp|amp|quot|lt|gt);/gi, ' ')
+    .replace(/&#(?:\\d+|x[\\da-f]+);?/gi, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim()
+}
+
+function normalizedPagePath(value: string): string {
+  const path = value.split(/[?#]/, 1)[0] || '/'
+  if (!path.startsWith('/')) return ''
+  return path.length > 1 ? path.replace(/\\/+$/, '') : '/'
+}
+
+function getInternalLinkPaths(html: string): string[] {
+  return [...html.matchAll(/<a\\b([^>]*)>/gi)].flatMap((match) => {
+    const href = match[1].match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<> \\x60]+))/i)
+    const value = href?.[1] ?? href?.[2] ?? href?.[3] ?? ''
+    if (!value.startsWith('/') || value.startsWith('//')) return []
+    return [normalizedPagePath(value)]
+  })
+}
+
+function getPageTitle(html: string): string {
+  return html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/<[^>]+>/g, '').trim().toLowerCase() ?? ''
+}
+
+function getBodyTokens(html: string): Set<string> {
+  return new Set(
+    visiblePageText(html)
+      .toLowerCase()
+      .match(/[a-z0-9]{3,}/g) ?? []
+  )
+}
+
+function pageSimilarity(left: Set<string>, right: Set<string>): number {
+  if (!left.size || !right.size) return 1
+  let intersection = 0
+  for (const token of left) if (right.has(token)) intersection += 1
+  return intersection / (left.size + right.size - intersection)
+}
+
+export function auditGeneratedWebsite(
+  pages: Array<{ path: string; title: string; html: string }>
+): WebsiteQualityAudit {
+  const paths = pages.map((page) => normalizedPagePath(page.path))
+  const titles = pages.map((page) => getPageTitle(page.html))
+  const content = pages.map((page) => visiblePageText(page.html))
+  const tokens = pages.map((page) => getBodyTokens(page.html))
+  const allPaths = new Set(paths)
+  const pageCount = pages.length >= 3 && pages.length <= 5 && paths.includes('/')
+  const uniquePaths = paths.every(Boolean) && allPaths.size === paths.length
+  const uniquePageTitles = titles.every(Boolean) && new Set(titles).size === titles.length
+  const completePageContent = pages.every((page, index) =>
+    content[index].split(/\\s+/).filter(Boolean).length >= 90 &&
+    (page.html.match(/<section\\b/gi)?.length ?? 0) >= 3 &&
+    /<main[\\s>]/i.test(page.html) &&
+    /<h1[\\s>]/i.test(page.html)
+  )
+  let distinctPageContent = true
+  for (let i = 0; i < tokens.length; i += 1) {
+    for (let j = i + 1; j < tokens.length; j += 1) {
+      if (pageSimilarity(tokens[i], tokens[j]) > 0.78) distinctPageContent = false
+    }
+  }
+  const internalNavigation = pages.every((page) =>
+    getInternalLinkPaths(page.html).every((path) => allPaths.has(path))
+  )
+  const navFingerprints = pages.map((page) => {
+    const nav = page.html.match(/<nav\\b[^>]*>[\\s\\S]*?<\\/nav>/i)?.[0] ?? ''
+    return getInternalLinkPaths(nav).sort().join('|')
+  })
+  const sharedBrandNavigation = navFingerprints.every((value) => value.length > 0 && value === navFingerprints[0])
+
+  const checks = {
+    pageCount,
+    uniquePaths,
+    uniquePageTitles,
+    completePageContent,
+    distinctPageContent,
+    internalNavigation,
+    sharedBrandNavigation,
+  }
+  const messages: Record<keyof typeof checks, string> = {
+    pageCount: 'The website must contain 3–5 pages, including the homepage.',
+    uniquePaths: 'Every page must have a unique, valid URL path.',
+    uniquePageTitles: 'Each page needs a distinct, meaningful document title.',
+    completePageContent: 'At least one page is too thin or lacks a complete content structure.',
+    distinctPageContent: 'Some pages repeat too much of the same content.',
+    internalNavigation: 'A navigation link points to a page that does not exist.',
+    sharedBrandNavigation: 'The pages do not share one consistent navigation system.',
+  }
+  const warnings = Object.entries(checks).flatMap(([key, passed]) =>
+    passed ? [] : [messages[key as keyof typeof checks]]
+  )
+  return {
+    score: Math.round(Object.values(checks).filter(Boolean).length / Object.keys(checks).length * 100),
+    checks,
+    warnings,
+  }
 }
 
 function hasAccessibleFormLabels(html: string): boolean {
