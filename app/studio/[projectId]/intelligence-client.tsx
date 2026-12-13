@@ -53,7 +53,7 @@ export default function IntelligenceClient({ projectId, activePath, onApplied }:
 
   return <section className="mt-8 rounded-xl border border-white/10 bg-white/[0.03] p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="font-semibold">Website intelligence</h2><p className="mt-1 text-sm text-white/45">Review every page's content, design-system signals, navigation, responsiveness and functionality.</p></div>
+      <div><h2 className="font-semibold">Website intelligence</h2><p className="mt-1 text-sm text-white/45">Review every page&apos;s content, design-system signals, navigation, responsiveness and functionality.</p></div>
       <button onClick={run} disabled={loading} className="rounded-lg bg-lime-300 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">{loading ? 'Reviewing…' : 'Run website review'}</button>
     </div>
     {notice && <p role="status" className="mt-3 text-sm text-lime-200">{notice}</p>}
