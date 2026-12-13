@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import {
   auditGeneratedHtml,
+  auditGeneratedWebsite,
   hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
@@ -47,7 +48,7 @@ test('generation prompt rejects invented proof and rigid templates', () => {
   })
   const prompt = buildGenerationSystemPrompt(blueprint)
   assert.match(prompt, /Never invent awards, client logos, customer counts/)
-  assert.match(prompt, /not a rigid template/)
+  assert.match(prompt, /Do not default to the same centered hero/)
   assert.match(prompt, /prefers-reduced-motion/)
 })
 
@@ -124,4 +125,43 @@ test('critical safety failures block generation even when the overall score is h
   assert.ok(audit.score >= 55)
   assert.equal(audit.checks.noDangerousUrls, false)
   assert.equal(hasCriticalGenerationSafetyFailures(audit), true)
+})
+
+function benchmarkPage(path, title, topic) {
+  const words = Array.from({ length: 105 }, (_, index) => `${topic}detail${index}`).join(' ')
+  return {
+    path,
+    title,
+    html: `<!doctype html><html lang="en"><head><title>${title}</title></head><body>
+      <header><nav><a href="/">Home</a><a href="/services">Services</a><a href="/contact">Contact</a></nav></header>
+      <main><h1>${title}</h1>
+        <section id="one" data-section="one"><h2>Overview</h2><p>${words}</p></section>
+        <section id="two" data-section="two"><h2>Details</h2><p>${words} secondsection</p></section>
+        <section id="three" data-section="three"><h2>Next steps</h2><p>${words} thirdsection</p></section>
+      </main></body></html>`,
+  }
+}
+
+test('multi-page audit accepts complete distinct pages with consistent valid navigation', () => {
+  const pages = [
+    benchmarkPage('/', 'Northstar Home', 'homepage'),
+    benchmarkPage('/services', 'Northstar Services', 'services'),
+    benchmarkPage('/contact', 'Contact Northstar', 'contact'),
+  ]
+  const audit = auditGeneratedWebsite(pages)
+  assert.equal(audit.score, 100)
+  assert.deepEqual(audit.warnings, [])
+})
+
+test('multi-page audit rejects broken internal navigation and repeated page content', () => {
+  const pages = [
+    benchmarkPage('/', 'Northstar Home', 'homepage'),
+    benchmarkPage('/services', 'Northstar Services', 'homepage'),
+    benchmarkPage('/contact', 'Contact Northstar', 'contact'),
+  ]
+  pages[0].html = pages[0].html.replace('href="/services"', 'href="/missing"')
+  const audit = auditGeneratedWebsite(pages)
+  assert.equal(audit.checks.internalNavigation, false)
+  assert.equal(audit.checks.distinctPageContent, false)
+  assert.ok(audit.warnings.length >= 2)
 })
