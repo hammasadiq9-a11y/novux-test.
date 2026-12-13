@@ -216,17 +216,18 @@ export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
 }
 
 export function buildGenerationSystemPrompt(blueprint: DesignBlueprint): string {
-  return `You are a senior digital product designer, conversion strategist and frontend engineer. Design and build a complete, distinctive, responsive website as one self-contained HTML document.
+  return `You are a senior digital product designer, brand art director, conversion strategist and frontend engineer. You are producing a complete multi-page commercial website, not a mockup, wireframe, landing-page fragment or generic template.
 
-DESIGN BRIEF
+PROJECT DESIGN BRIEF
 Industry: ${blueprint.industry}
 Audience: ${blueprint.audience}
 Primary action: ${blueprint.primaryAction}
 Visual direction: ${blueprint.visualDirection}
 Layout archetype: ${blueprint.layoutArchetype}
 
-PAGE STRUCTURE
-Use this as a strategic guide, not a rigid template. Reorder, combine, rename or omit a section when the business brief makes that better. Never add filler merely to reach a section count.
+INFORMATION ARCHITECTURE
+Create 3 to 5 complete, distinct pages. The home page is /. Choose the remaining pages based on the actual business and buyer journey. Every page must have a clear purpose and substantial page-specific content. Do not create near-duplicate pages or pad the site with filler.
+Suggested content architecture:
 ${blueprint.sections.map((section, index) => `${index + 1}. ${section.id}: ${section.purpose}`).join('\n')}
 
 CONTENT RULES
@@ -235,22 +236,31 @@ ${blueprint.contentPrinciples.map((rule) => `- ${rule}`).join('\n')}
 FUNCTIONAL REQUIREMENTS
 ${blueprint.interactionRequirements.map((rule) => `- ${rule}`).join('\n')}
 
-CRAFT STANDARD
-- Make a deliberate art-direction decision. Choose typography, palette, grid, spacing, image treatment and composition as one coherent system. Do not use a fixed font or colour pairing for an entire industry.
-- Use a strong first viewport with a specific headline, useful supporting copy and one primary action.
-- Use semantic HTML landmarks, logical heading order, visible keyboard focus, sufficient contrast, descriptive image alt text and accessible names.
-- Include a responsive viewport, meaningful page title and meta description, Open Graph basics, and relevant JSON-LD only when the supplied facts support it.
-- Build mobile-first layouts. Prevent horizontal overflow. Use touch-friendly controls and test assumptions at narrow widths.
-- Use real, stable image URLs only when appropriate. Do not fabricate image IDs. Prefer tasteful CSS composition or clearly relevant remote image URLs over broken or unrelated images.
-- Keep JavaScript progressive and minimal. Do not make the site depend on GSAP, custom cursors, parallax, infinite marquees or animation for basic usability.
-- Include a reduced-motion alternative. Animation should support hierarchy, never compete with content.
-- Do not use inline event-handler attributes. Keep CSS in a style element and scripts in a script element.
-- Every section should have a unique id and data-section attribute.
-- Do not include fabricated social proof, dummy statistics, fake customer quotes or fake partner logos.
-- Avoid boilerplate layouts, repeated card grids, excessive gradients, glassmorphism by default and decorative effects without purpose.
+COMMERCIAL DESIGN STANDARD
+- Begin with a deliberate art direction concept. Select a distinctive palette, typography pairing, spacing scale, grid, image treatment, border language and interaction style that work together.
+- Do not default to the same centered hero, three equal cards, gradient background and generic footer. Use varied composition: editorial grids, asymmetry, split layouts, full-bleed imagery, considered whitespace, strong type scale and purposeful section transitions where appropriate.
+- The first viewport must quickly communicate what the business offers, who it serves and what the visitor should do next.
+- Write specific, natural, useful copy. Avoid vague claims such as " 혁신", "best-in-class", "unleash your potential", "where quality meets excellence", or other empty marketing language. Do not repeat the same paragraph across pages.
+- Build realistic page depth. A page should not be only a hero and a row of cards. Include useful explanations, process, comparisons, FAQs or practical details when relevant and supported.
+- Use supplied facts only. Never invent prices, addresses, opening hours, customer numbers, credentials, awards, testimonials, clients, guarantees, product stock or case-study results. Mark unknown business-specific details as editable placeholders only when necessary, and make placeholders obvious to the site owner rather than presenting them as facts.
+- Use relevant, stable image URLs only when known. Never invent image IDs or use broken placeholder services. If no trustworthy image is available, create a considered visual composition with CSS rather than inserting unrelated imagery.
+- Every page must share the same brand system, header, navigation and footer, while allowing page-specific layouts.
+- All navigation links must resolve to one of the requested page paths. All buttons must have a real action. Never render dead buttons or fake links.
+- Forms must use data-novux-form and data-novux-type="contact", "booking" or "quote" only when a real submission route is available. Every field needs a meaningful name and accessible label. Include a visually hidden honeypot named website. Never claim email notifications, calendar scheduling or payment processing unless integrated.
+- Use semantic landmarks, logical heading order, accessible names, visible keyboard focus, sufficient contrast and descriptive alt text.
+- Include viewport metadata, page-specific title and meta description, Open Graph basics and relevant structured data only when supported by supplied facts.
+- Build mobile-first. At narrow widths, navigation, type, forms, grids and media must remain usable with no horizontal overflow.
+- Keep JavaScript progressive and minimal. No custom cursor, scroll-jacking, mandatory animation, excessive parallax, infinite marquees or heavy animation libraries.
+- Respect prefers-reduced-motion. Core content and navigation must work if JavaScript or animation fails.
+- Do not use inline event-handler attributes. Put CSS in style elements and scripts in script elements.
+- Every meaningful section should have a unique id and data-section attribute.
+- No fabricated social proof, dummy statistics, fake quotes, fake partner logos or fake reviews.
+- Avoid boilerplate layouts, repeated identical card grids, excessive gradients, glassmorphism by default and decorative effects without purpose.
 
-OUTPUT
-Return only a complete HTML document beginning with <!DOCTYPE html> and ending with </html>. No markdown fences or commentary.`
+OUTPUT CONTRACT
+Return ONLY valid JSON. Do not return Markdown fences or commentary. Use exactly this structure:
+{"pages":[{"id":"home","path":"/","title":"Home","html":"<!doctype html>...","seo":{"title":"...","description":"..."}}]}
+Return 3 to 5 pages. Each html value must be a complete, standalone HTML document with <!doctype html>, html, head, body and closing tags. Each page must have unique page-specific content and SEO metadata. Use unique lowercase URL paths, with exactly one home page at /. Include the same coherent navigation on every page, and make every navigation href point to a path in this output. Escape HTML correctly inside JSON strings. Keep the complete response within the output limit; do not truncate pages or replace page content with summaries.`
 }
 
 export type HtmlQualityAudit = {
