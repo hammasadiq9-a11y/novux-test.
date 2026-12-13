@@ -285,24 +285,24 @@ export type WebsiteQualityAudit = {
 
 function visiblePageText(html: string): string {
   return html
-    .replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
-    .replace(/<(header|footer|nav)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
+    .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(header|footer|nav)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&(?:nbsp|amp|quot|lt|gt);/gi, ' ')
-    .replace(/&#(?:\\d+|x[\\da-f]+);?/gi, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/&#(?:\d+|x[\da-f]+);?/gi, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
 function normalizedPagePath(value: string): string {
   const path = value.split(/[?#]/, 1)[0] || '/'
   if (!path.startsWith('/')) return ''
-  return path.length > 1 ? path.replace(/\\/+$/, '') : '/'
+  return path.length > 1 ? path.replace(/\/+$/, '') : '/'
 }
 
 function getInternalLinkPaths(html: string): string[] {
-  return [...html.matchAll(/<a\\b([^>]*)>/gi)].flatMap((match) => {
-    const href = match[1].match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<> \\x60]+))/i)
+  return [...html.matchAll(/<a\b([^>]*)>/gi)].flatMap((match) => {
+    const href = match[1].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<> \x60]+))/i)
     const value = href?.[1] ?? href?.[2] ?? href?.[3] ?? ''
     if (!value.startsWith('/') || value.startsWith('//')) return []
     return [normalizedPagePath(value)]
@@ -310,7 +310,7 @@ function getInternalLinkPaths(html: string): string[] {
 }
 
 function getPageTitle(html: string): string {
-  return html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1]?.replace(/<[^>]+>/g, '').trim().toLowerCase() ?? ''
+  return html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, '').trim().toLowerCase() ?? ''
 }
 
 function getBodyTokens(html: string): Set<string> {
@@ -340,10 +340,10 @@ export function auditGeneratedWebsite(
   const uniquePaths = paths.every(Boolean) && allPaths.size === paths.length
   const uniquePageTitles = titles.every(Boolean) && new Set(titles).size === titles.length
   const completePageContent = pages.every((page, index) =>
-    content[index].split(/\\s+/).filter(Boolean).length >= 90 &&
-    (page.html.match(/<section\\b/gi)?.length ?? 0) >= 3 &&
-    /<main[\\s>]/i.test(page.html) &&
-    /<h1[\\s>]/i.test(page.html)
+    content[index].split(/\s+/).filter(Boolean).length >= 90 &&
+    (page.html.match(/<section\b/gi)?.length ?? 0) >= 3 &&
+    /<main[\s>]/i.test(page.html) &&
+    /<h1[\s>]/i.test(page.html)
   )
   let distinctPageContent = true
   for (let i = 0; i < tokens.length; i += 1) {
@@ -355,7 +355,7 @@ export function auditGeneratedWebsite(
     getInternalLinkPaths(page.html).every((path) => allPaths.has(path))
   )
   const navFingerprints = pages.map((page) => {
-    const nav = page.html.match(/<nav\\b[^>]*>[\\s\\S]*?<\\/nav>/i)?.[0] ?? ''
+    const nav = page.html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/i)?.[0] ?? ''
     return getInternalLinkPaths(nav).sort().join('|')
   })
   const sharedBrandNavigation = navFingerprints.every((value) => value.length > 0 && value === navFingerprints[0])
