@@ -313,9 +313,9 @@ function getInternalLinkPaths(html: string): string[] {
 }
 
 function hasResolvableNavigation(html: string, routes: Set<string>): boolean {
-  const anchors = [...html.matchAll(/<a\\b([^>]*)>/gi)]
+  const anchors = [...html.matchAll(/<a\b([^>]*)>/gi)]
   return anchors.every((match) => {
-    const href = match[1].match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<> \\x60]+))/i)
+    const href = match[1].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<> \x60]+))/i)
     const value = href?.[1] ?? href?.[2] ?? href?.[3] ?? ''
     if (!value || value.trim() === '#') return false
     if (value.startsWith('//') || /^(?:https?:|mailto:|tel:|sms:|whatsapp:)/i.test(value)) return true
