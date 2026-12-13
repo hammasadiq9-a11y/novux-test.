@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminClient, requireUser, rateLimit, validateHtml } from '@/lib/server-auth'
-import { auditGeneratedHtml, auditGeneratedWebsite, hasCriticalGenerationSafetyFailures } from '@/lib/generation/engine'
+import { auditGeneratedHtml, auditGeneratedWebsite, hasCriticalGenerationSafetyFailures, hasCriticalWebsiteFailures } from '@/lib/generation/engine'
 import { normalizeProjectSite } from '@/lib/projects/model'
 
 const MAX_PAGE_HTML = 600_000
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 
     const updatedPages = site.pages.map(item => item.id === page.id ? { ...item, html } : item)
     const websiteAudit = auditGeneratedWebsite(updatedPages)
-    if (websiteAudit.score < 85) {
+    if (websiteAudit.score < 85 || hasCriticalWebsiteFailures(websiteAudit)) {
       return NextResponse.json({
         error: 'This change would damage the multi-page website structure. The improvement was not saved.',
         warnings: websiteAudit.warnings,
