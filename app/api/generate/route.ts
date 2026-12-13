@@ -69,7 +69,7 @@ async function repairGeneratedWebsite(
           signal: AbortSignal.timeout(90_000),
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: generationPrompt }] }],
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
             generationConfig: {
               maxOutputTokens: 32768,
               responseMimeType: 'application/json',
