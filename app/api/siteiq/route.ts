@@ -177,7 +177,7 @@ function buildSEO(p: ReturnType<typeof parseHTML>): Category {
       `${p.imgMissingAlt} of ${p.imgTotal} images missing alt text`,
       `${p.imgMissingAlt} of ${p.imgTotal} images missing alt text`,
     ),
-    check('schema', 'Schema.org JSON-LD', 12,
+    check('schema', 'Schema.org JSON-LD', 3,
       p.schemaLD,
       false,
       'Structured data found',
@@ -191,21 +191,21 @@ function buildSEO(p: ReturnType<typeof parseHTML>): Category {
       'Partial Open Graph — add missing tags',
       'No Open Graph tags found',
     ),
-    check('canonical', 'Canonical URL', 7,
+    check('canonical', 'Canonical URL', 2,
       p.canonical,
       false,
       'Canonical tag present',
       '',
       'Missing canonical tag',
     ),
-    check('twitter', 'Twitter Card', 5,
+    check('twitter', 'Twitter Card', 2,
       p.metaTwitterCard,
       false,
       'Twitter card meta present',
       '',
       'Missing twitter:card meta tag',
     ),
-    check('favicon', 'Favicon', 3,
+    check('favicon', 'Favicon', 1,
       p.favicon,
       false,
       'Favicon defined',
@@ -406,19 +406,28 @@ function buildConversion(p: ReturnType<typeof parseHTML>): Category {
 
 function buildWebsiteStructure(pages: Array<{ path: string; title: string; html: string }>): Category {
   const audit = auditGeneratedWebsite(pages)
+  const labels: Record<string, string> = {
+    pageCount: 'Complete Page Set',
+    uniquePaths: 'Unique Page Routes',
+    uniquePageTitles: 'Distinct Page Titles',
+    completePageContent: 'Useful Page Depth',
+    distinctPageContent: 'Page-Specific Content',
+    internalNavigation: 'Working Internal Navigation',
+    sharedBrandNavigation: 'Consistent Shared Navigation',
+  }
+  const details: Record<string, string> = {
+    pageCount: 'Create 3–5 pages including the homepage.',
+    uniquePaths: 'Give each page a unique valid route.',
+    uniquePageTitles: 'Give every page a distinct document title.',
+    completePageContent: 'Add at least three meaningful sections and useful page-specific copy to every page.',
+    distinctPageContent: 'Avoid reusing the same body copy across different pages.',
+    internalNavigation: 'Every internal link must point to a page that exists.',
+    sharedBrandNavigation: 'Keep the same primary navigation across all pages.',
+  }
   const checks: Check[] = Object.entries(audit.checks).map(([id, passed]) => {
-    const labels: Record<string, string> = {
-      pageCount: 'Complete Page Set',
-      uniquePaths: 'Unique Page Routes',
-      uniquePageTitles: 'Distinct Page Titles',
-      completePageContent: 'Useful Page Depth',
-      distinctPageContent: 'Page-Specific Content',
-      internalNavigation: 'Working Internal Navigation',
-      sharedBrandNavigation: 'Consistent Shared Navigation',
-    }
-    const warning = audit.warnings.find(item => item.toLowerCase().includes(id.toLowerCase())) ?? 'Review this website structure'
+    const detail = details[id] ?? 'Review this website structure.'
     return check(id, labels[id] ?? id, 100 / Object.keys(audit.checks).length, passed, false,
-      'Passed', warning, warning)
+      'Passed', detail, detail)
   })
   return { id: 'structure', label: 'Website Structure', checks, score: audit.score }
 }
