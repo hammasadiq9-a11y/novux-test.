@@ -402,6 +402,14 @@ export function auditGeneratedWebsite(
   }
 }
 
+export function hasCriticalWebsiteFailures(audit: WebsiteQualityAudit): boolean {
+  return !audit.checks.pageCount ||
+    !audit.checks.uniquePaths ||
+    !audit.checks.uniquePageTitles ||
+    !audit.checks.internalNavigation ||
+    !audit.checks.sharedBrandNavigation
+}
+
 function hasAccessibleFormLabels(html: string): boolean {
   const controls = html.match(/<(?:input|textarea|select)\b[^>]*>/gi) ?? []
   const labelledIds = [...html.matchAll(/<label\b[^>]*\bfor=["']([^"']+)["']/gi)].map((match) => match[1])
