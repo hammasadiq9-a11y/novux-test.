@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import {
   auditGeneratedHtml,
   auditGeneratedWebsite,
+  hasCriticalWebsiteFailures,
   hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
@@ -162,6 +163,7 @@ test('multi-page audit rejects broken internal navigation and repeated page cont
   pages[0].html = pages[0].html.replace('href="/services"', 'href="/missing"')
   const audit = auditGeneratedWebsite(pages)
   assert.equal(audit.checks.internalNavigation, false)
+  assert.equal(hasCriticalWebsiteFailures(audit), true)
   assert.equal(audit.checks.distinctPageContent, false)
   assert.ok(audit.warnings.length >= 2)
 })
