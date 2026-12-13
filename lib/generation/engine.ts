@@ -494,9 +494,9 @@ export function auditGeneratedHtml(html: string): HtmlQualityAudit {
     imageAlt: !/<img\b(?![^>]*\balt\s*=)[^>]*>/i.test(html),
     labelledInputs: hasAccessibleFormLabels(html),
     // Generated sites currently have no connected form-submission backend. Reject forms rather than shipping a fake success state.
-    noFakeForms: !/<form\\b/i.test(html),
+    noFakeForms: !/<form\b/i.test(html),
     // Every homepage needs a deliberate visual focal point, not text-only sections and empty boxes.
-    visualComposition: /<(?:img|picture|svg|video|canvas)\\b/i.test(html) || /background-image\\s*:\\s*url\\(/i.test(html),
+    visualComposition: /<(?:img|picture|svg|video|canvas)\b/i.test(html) || /background-image\s*:\s*url\\(/i.test(html),
     ...safetyAudit.checks,
   }
   const warningMessages: Record<keyof typeof checks, string> = {
