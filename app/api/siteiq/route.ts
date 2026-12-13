@@ -86,10 +86,16 @@ function parseHTML(html: string) {
   const gsapLoaded     = /gsap/i.test(html)
   const scrollTrigger  = /ScrollTrigger/i.test(html)
 
-  // Sections
-  const hasNav         = /<nav[\s>]/i.test(html)
-  const hasHero        = /hero|banner/i.test(html)
-  const hasFooter      = /<footer[\s>]/i.test(html)
+  // Sections and visual-system signals
+  const hasNav          = /<nav[\s>]/i.test(html)
+  const hasMain         = /<main[\s>]/i.test(html)
+  const hasDesignTokens = /:root\s*\{[^}]*--[a-z][\w-]*\s*:/i.test(html)
+  const hasTypeScale    = /font-size\s*:/i.test(html)
+  const hasLayoutSystem = /display\s*:\s*(?:grid|flex)|grid-template-columns/i.test(html)
+  const hasFocusStyle   = /:focus-visible|:focus\s*\{/i.test(html)
+  const hasReducedMotion = /prefers-reduced-motion/i.test(html)
+  const hasHero         = /hero|banner/i.test(html)
+  const hasFooter       = /<footer[\s>]/i.test(html)
   const hasTestimonials= /testimonial|review/i.test(html)
   const hasCTA         = /cta|call.to.action/i.test(html)
   const hasAbout       = /about/i.test(html)
