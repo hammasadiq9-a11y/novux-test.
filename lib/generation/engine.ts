@@ -272,6 +272,7 @@ ${blueprint.contentPrinciples.map((rule) => `- ${rule}`).join('\n')}
 
 FUNCTIONAL REQUIREMENTS
 ${blueprint.interactionRequirements.map((rule) => `- ${rule}`).join('\n')}
+- Generated sites currently have no connected form-submission endpoint. Do not generate HTML forms, submit buttons, fake success banners or claims that enquiries are sent or stored. Use only supplied mailto, telephone or WhatsApp contact details; otherwise provide a clearly labelled contact destination that the owner must configure before launch.
 
 COMMERCIAL DESIGN STANDARD
 - Begin with a deliberate art direction concept. Select a distinctive palette, typography pairing, spacing scale, grid, image treatment, border language and interaction style that work together.
