@@ -62,7 +62,7 @@ async function repairGeneratedWebsite(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -113,7 +113,7 @@ async function createCreativeDirection(
 ): Promise<Record<string, unknown> | null> {
   try {
     const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -344,7 +344,7 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
     let response: Response | null = null
     for (let attempt = 0; attempt < 3; attempt += 1) {
       response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
         generationRequest,
       )
       if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) break
