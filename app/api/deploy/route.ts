@@ -227,7 +227,7 @@ async function verifyPublishedSite(
 ): Promise<{ ok: boolean; failedPath?: string; status?: number }> {
   const paths = [...new Set(pages.map(page => page.path))]
   for (const path of paths) {
-    const url = new URL(path === '/' ? '/' : `${path.replace(/\\/$/, '')}/`, baseUrl).toString()
+    const url = new URL(path === '/' ? '/' : `${path.replace(/\/$/, '')}/`, baseUrl).toString()
     let verified = false
     let lastStatus = 0
     for (let attempt = 0; attempt < 4; attempt += 1) {
