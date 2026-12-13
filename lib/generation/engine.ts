@@ -312,6 +312,19 @@ function getInternalLinkPaths(html: string): string[] {
   })
 }
 
+function hasResolvableNavigation(html: string, routes: Set<string>): boolean {
+  const anchors = [...html.matchAll(/<a\\b([^>]*)>/gi)]
+  return anchors.every((match) => {
+    const href = match[1].match(/\\bhref\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<> \\x60]+))/i)
+    const value = href?.[1] ?? href?.[2] ?? href?.[3] ?? ''
+    if (!value || value.trim() === '#') return false
+    if (value.startsWith('//') || /^(?:https?:|mailto:|tel:|sms:|whatsapp:)/i.test(value)) return true
+    if (value.startsWith('#') || value.startsWith('?')) return true
+    if (value.startsWith('/')) return routes.has(normalizedPagePath(value))
+    return false
+  })
+}
+
 function getPageTitle(html: string): string {
   return html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.replace(/<[^>]+>/g, '').trim().toLowerCase() ?? ''
 }
@@ -354,9 +367,7 @@ export function auditGeneratedWebsite(
       if (pageSimilarity(tokens[i], tokens[j]) > 0.78) distinctPageContent = false
     }
   }
-  const internalNavigation = pages.every((page) =>
-    getInternalLinkPaths(page.html).every((path) => allPaths.has(path))
-  )
+  const internalNavigation = pages.every((page) => hasResolvableNavigation(page.html, allPaths))
   const navFingerprints = pages.map((page) => {
     const nav = page.html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/i)?.[0] ?? ''
     return getInternalLinkPaths(nav).sort().join('|')
