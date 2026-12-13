@@ -11,6 +11,7 @@ import {
 import {
   auditGeneratedHtml,
   auditGeneratedWebsite,
+  hasCriticalWebsiteFailures,
   hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
@@ -356,7 +357,7 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
     let websiteAudit = auditGeneratedWebsite(finalPages)
     const needsRepair = audits.some(item =>
       item.audit.score < 70 || hasCriticalGenerationSafetyFailures(item.audit)
-    ) || websiteAudit.score < 85
+    ) || websiteAudit.score < 85 || hasCriticalWebsiteFailures(websiteAudit)
 
     if (needsRepair) {
       const repairWarnings = [
@@ -381,7 +382,7 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
         const repairedWebsiteAudit = auditGeneratedWebsite(repairedPages)
         const repairPassed = repairedPageAudits.every(item =>
           item.audit.score >= 70 && !hasCriticalGenerationSafetyFailures(item.audit)
-        ) && repairedWebsiteAudit.score >= 85
+        ) && repairedWebsiteAudit.score >= 85 && !hasCriticalWebsiteFailures(repairedWebsiteAudit)
         if (repairPassed) {
           finalPages = repairedPages
           audits = repairedPageAudits
@@ -393,7 +394,7 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
     const finalFailedPage = audits.find(item =>
       item.audit.score < 70 || hasCriticalGenerationSafetyFailures(item.audit)
     )
-    if (finalFailedPage || websiteAudit.score < 85) {
+    if (finalFailedPage || websiteAudit.score < 85 || hasCriticalWebsiteFailures(websiteAudit)) {
       const qualityWarnings = [
         ...audits.flatMap(item => item.audit.warnings.map(warning => `${item.path}: ${warning}`)),
         ...websiteAudit.warnings,
