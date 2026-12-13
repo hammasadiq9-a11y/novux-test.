@@ -226,7 +226,7 @@ Visual direction: ${blueprint.visualDirection}
 Layout archetype: ${blueprint.layoutArchetype}
 
 INFORMATION ARCHITECTURE
-Create 3 to 5 complete, distinct pages. The home page is /. Choose the remaining pages based on the actual business and buyer journey. Every page must have a clear purpose and substantial page-specific content. Do not create near-duplicate pages or pad the site with filler.
+Create 3 to 5 complete, distinct pages. The home page is /. Choose the remaining pages based on the actual business and buyer journey. Every page must have a clear purpose and substantial page-specific content. Each page needs at least three meaningful content sections and roughly 100 words of useful page-specific copy, excluding shared navigation and footer. Do not create near-duplicate pages or pad the site with filler.
 Suggested content architecture:
 ${blueprint.sections.map((section, index) => `${index + 1}. ${section.id}: ${section.purpose}`).join('\n')}
 
@@ -244,7 +244,7 @@ COMMERCIAL DESIGN STANDARD
 - Build realistic page depth. A page should not be only a hero and a row of cards. Include useful explanations, process, comparisons, FAQs or practical details when relevant and supported.
 - Use supplied facts only. Never invent prices, addresses, opening hours, customer numbers, credentials, awards, testimonials, clients, guarantees, product stock or case-study results. Mark unknown business-specific details as editable placeholders only when necessary, and make placeholders obvious to the site owner rather than presenting them as facts.
 - Use relevant, stable image URLs only when known. Never invent image IDs or use broken placeholder services. If no trustworthy image is available, create a considered visual composition with CSS rather than inserting unrelated imagery.
-- Every page must share the same brand system, header, navigation and footer, while allowing page-specific layouts.
+- Every page must share the same brand system, header, navigation and footer, while allowing page-specific layouts. Each page needs at least three meaningful content sections and roughly 100 words of useful page-specific copy, excluding shared navigation and footer.
 - All navigation links must resolve to one of the requested page paths. All buttons must have a real action. Never render dead buttons or fake links.
 - Forms must use data-novux-form and data-novux-type="contact", "booking" or "quote" only when a real submission route is available. Every field needs a meaningful name and accessible label. Include a visually hidden honeypot named website. Never claim email notifications, calendar scheduling or payment processing unless integrated.
 - Use semantic landmarks, logical heading order, accessible names, visible keyboard focus, sufficient contrast and descriptive alt text.
