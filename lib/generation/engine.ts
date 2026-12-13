@@ -256,6 +256,9 @@ COMMERCIAL DESIGN STANDARD
 - Every meaningful section should have a unique id and data-section attribute.
 - No fabricated social proof, dummy statistics, fake quotes, fake partner logos or fake reviews.
 - Avoid boilerplate layouts, repeated identical card grids, excessive gradients, glassmorphism by default and decorative effects without purpose.
+- Before returning the JSON, privately critique the complete site as a demanding design lead: check whether the visual concept is memorable, the first viewport is compelling, the layouts vary meaningfully, each page has enough useful content, typography and spacing create hierarchy, mobile navigation is usable, and every CTA has a real destination. Revise weak sections before output.
+- Use a small coherent design-token system (CSS custom properties for colours, spacing, type scale, radii and content width) and apply it consistently. Do not let every section look like the same card component.
+- Make the homepage visually distinctive and give inner pages their own useful layout rather than cloning the homepage with changed headings.
 
 OUTPUT CONTRACT
 Return ONLY valid JSON. Do not return Markdown fences or commentary. Use exactly this structure:
