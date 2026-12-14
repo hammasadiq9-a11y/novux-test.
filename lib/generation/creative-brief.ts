@@ -88,6 +88,15 @@ function object(value: unknown): Record<string, unknown> {
     : {}
 }
 
+function httpsUrl(value: unknown, max: number): string {
+  const result = text(value, max)
+  return result && /^https:\/\/[^\s<>]+$/i.test(result) ? result : ''
+}
+
+function httpsUrls(value: unknown, maxItems: number): string[] {
+  return strings(value, maxItems, LIMITS.url).filter(url => /^https:\/\/[^\s<>]+$/i.test(url))
+}
+
 export function normalizeCreativeBrief(input: unknown): NormalizedCreativeBrief | null {
   const root = object(input)
   const business = object(root.business)
@@ -144,16 +153,16 @@ export function normalizeCreativeBrief(input: unknown): NormalizedCreativeBrief 
       direction: text(isStructured ? visual.direction : root.brandFeel ?? legacy.brandFeel, 300),
       preferredColors: text(visual.preferredColors, 200),
       avoid: text(visual.avoid, 500),
-      references: strings(visual.references, 5, LIMITS.url),
+      references: httpsUrls(visual.references, 5),
     },
     functionality: {
       requested: strings(functionality.requested, 12, LIMITS.listItem),
       notes: text(functionality.notes, LIMITS.notes),
     },
     assets: {
-      logoUrl: text(assets.logoUrl, LIMITS.url),
-      imageUrls: strings(assets.imageUrls, 12, LIMITS.url),
-      existingWebsite: text(assets.existingWebsite, LIMITS.url),
+      logoUrl: httpsUrl(assets.logoUrl, LIMITS.url),
+      imageUrls: httpsUrls(assets.imageUrls, 12),
+      existingWebsite: httpsUrl(assets.existingWebsite, LIMITS.url),
       contentNotes: text(assets.contentNotes, LIMITS.notes),
     },
     notes: text(root.notes, LIMITS.notes),
