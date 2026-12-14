@@ -134,3 +134,18 @@ test('rejects patches that target missing sections or change component types', (
     { pagePath: '/', sectionId: 'approach', replacement: { id: 'approach', type: 'hero', variant: 'centered', heading: 'x', body: 'y' } },
   ], plan), null)
 })
+
+test('renders only a validated owner-supplied logo asset', () => {
+  const withLogo = {
+    ...source,
+    logo: { url: 'https://assets.example.test/saffron-logo.svg', alt: 'Saffron and Table logo' },
+  }
+  const document = parseSiteDocument(withLogo, plan)
+  assert.ok(document)
+  const rendered = renderSiteDocument(document, plan)
+  assert.match(rendered.html, /saffron-logo\.svg/)
+  assert.match(rendered.html, /alt="Saffron and Table logo"/)
+
+  const unsafe = { ...source, logo: { url: 'javascript:alert(1)', alt: 'Logo' } }
+  assert.equal(parseSiteDocument(unsafe, plan), null)
+})
