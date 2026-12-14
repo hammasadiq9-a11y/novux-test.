@@ -46,3 +46,13 @@ test('rejects a brief without a business name and bounds user-controlled arrays'
   assert.ok(result)
   assert.equal(result.structure.requiredPages.length, 12)
 })
+
+test('does not override an explicit unknown industry with an old template hint', () => {
+  const result = normalizeCreativeBrief({
+    schemaVersion: 1,
+    business: { name: 'New venture', industry: '' },
+    structure: { siteType: 'restaurant' },
+  })
+  assert.ok(result)
+  assert.equal(toGenerationBriefFields(result).template, 'other')
+})
