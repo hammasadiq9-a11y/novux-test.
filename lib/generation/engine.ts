@@ -38,6 +38,11 @@ export type DesignBlueprint = {
   contentPrinciples: string[]
   sections: Array<{ id: string; purpose: string }>
   interactionRequirements: string[]
+  requestedPages: string[]
+  businessSpecificRequirements: string[]
+  visualPreferences: string[]
+  requestedFunctionality: string[]
+  referenceDirections: string[]
 }
 
 const SECTION_PLANS: Record<Industry, DesignBlueprint['sections']> = {
@@ -209,6 +214,21 @@ export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
       'Avoid generic AI phrases, filler sections and repeated calls to action.',
     ],
     sections: SECTION_PLANS[industry],
+    requestedPages: creative?.structure.requiredPages ?? [],
+    businessSpecificRequirements: [
+      creative?.offer.differentiators,
+      creative?.offer.pricePosition,
+      creative?.structure.additionalContent,
+      creative?.functionality.notes,
+      creative?.assets.contentNotes,
+      creative?.notes,
+    ].filter((value): value is string => Boolean(value?.trim())),
+    visualPreferences: [
+      creative?.visual.preferredColors && `Preferred colours: ${creative.visual.preferredColors}`,
+      creative?.visual.avoid && `Avoid: ${creative.visual.avoid}`,
+    ].filter((value): value is string => Boolean(value)),
+    requestedFunctionality: creative?.functionality.requested ?? [],
+    referenceDirections: creative?.visual.references ?? [],
     interactionRequirements: [
       ...(creative?.functionality.requested.length
         ? creative.functionality.requested.map((feature) => `Requested capability: ${feature}. Implement only when the required integration exists; otherwise label it as a setup-required preview.`)
@@ -240,6 +260,11 @@ ${JSON.stringify({
   layoutArchetype: blueprint.layoutArchetype,
   contentPrinciples: blueprint.contentPrinciples,
   pageSections: blueprint.sections,
+  requestedPages: blueprint.requestedPages,
+  businessSpecificRequirements: blueprint.businessSpecificRequirements,
+  visualPreferences: blueprint.visualPreferences,
+  requestedFunctionality: blueprint.requestedFunctionality,
+  referenceDirections: blueprint.referenceDirections,
 }, null, 2)}
 
 Create a design direction specific enough that a frontend engineer could build it without making major creative decisions. Avoid the familiar AI website formula of centered heading, gradient background, three cards and generic footer. The concept must feel intentional, distinctive and appropriate to this exact business and audience.
@@ -269,6 +294,11 @@ Audience: ${blueprint.audience}
 Primary action: ${blueprint.primaryAction}
 Visual direction: ${blueprint.visualDirection}
 Layout archetype: ${blueprint.layoutArchetype}
+Requested pages: ${blueprint.requestedPages.length ? blueprint.requestedPages.join(', ') : 'Choose the most useful sitemap for this business'}
+Business-specific requirements: ${blueprint.businessSpecificRequirements.join(' | ') || 'No additional requirements supplied'}
+Visual preferences: ${blueprint.visualPreferences.join(' | ') || 'Choose a distinctive direction from the business context'}
+Requested functionality: ${blueprint.requestedFunctionality.join(', ') || 'No special functionality requested'}
+Reference directions: ${blueprint.referenceDirections.join(', ') || 'None supplied'}
 
 INFORMATION ARCHITECTURE
 Create 3 to 5 complete, distinct pages. The home page is /. Choose the remaining pages based on the actual business and buyer journey. Every page must have a clear purpose and substantial page-specific content. Each page needs at least three meaningful content sections and roughly 100 words of useful page-specific copy, excluding shared navigation and footer. Do not create near-duplicate pages or pad the site with filler.
