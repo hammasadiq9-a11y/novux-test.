@@ -310,7 +310,7 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
         systemInstruction: { parts: [{ text: buildStructuredGenerationSystemPrompt(blueprint) }] },
         contents: [{ role: 'user', parts: [{ text: generationPrompt }] }],
         generationConfig: {
-          maxOutputTokens: 32768,
+          maxOutputTokens: 12000,
           responseMimeType: 'application/json',
           temperature: 0.75,
           thinkingConfig: { thinkingBudget: 1024 },
