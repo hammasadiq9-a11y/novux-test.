@@ -60,6 +60,7 @@ type BriefInput = {
   creativeBrief?: {
     confirmedFacts?: string[]
     unknowns?: string[]
+    structure?: { requiredPages?: string[] }
   }
 }
 
@@ -130,6 +131,15 @@ export function parseCreativePlan(
 
   const paths = pages.map(page => page.path)
   if (!paths.includes('/') || new Set(paths).size !== paths.length) return null
+  const requestedPages = brief.creativeBrief?.structure?.requiredPages ?? []
+  if (requestedPages.length > 0 && requestedPages.length <= 5) {
+    const plannedPaths = new Set(paths)
+    const toPath = (label: string) => {
+      const slug = label.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      return label.toLowerCase() === 'home' ? '/' : `/${slug}`
+    }
+    if (requestedPages.some(label => !plannedPaths.has(toPath(label)))) return null
+  }
 
   const concept = requiredText(root.concept, 180)
   const designRationale = requiredText(root.designRationale, 900)
