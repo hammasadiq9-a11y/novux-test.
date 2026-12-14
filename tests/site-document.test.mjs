@@ -7,6 +7,7 @@ import { auditGeneratedHtml, auditGeneratedWebsite } from '../lib/generation/eng
 const plan = {
   sitePlan: {
     pages: [{ path: '/' }, { path: '/menu' }, { path: '/visit' }],
+    assets: { logoUrl: '', imageUrls: [] },
   },
   designSystem: {
     concept: 'An editorial dining journal',
@@ -140,7 +141,8 @@ test('renders only a validated owner-supplied logo asset', () => {
     ...source,
     logo: { url: 'https://assets.example.test/saffron-logo.svg', alt: 'Saffron and Table logo' },
   }
-  const document = parseSiteDocument(withLogo, plan)
+  const planWithLogo = { ...plan, sitePlan: { ...plan.sitePlan, assets: { logoUrl: 'https://assets.example.test/saffron-logo.svg', imageUrls: [] } } }
+  const document = parseSiteDocument(withLogo, planWithLogo)
   assert.ok(document)
   const rendered = renderSiteDocument(document, plan)
   assert.match(rendered.html, /saffron-logo\.svg/)
@@ -148,4 +150,12 @@ test('renders only a validated owner-supplied logo asset', () => {
 
   const unsafe = { ...source, logo: { url: 'javascript:alert(1)', alt: 'Logo' } }
   assert.equal(parseSiteDocument(unsafe, plan), null)
+})
+
+test('rejects image URLs that were not supplied in the approved creative brief', () => {
+  const withImage = structuredClone(source)
+  withImage.pages[0].sections[0].image = { url: 'https://images.example.test/dish.jpg', alt: 'A plated dish' }
+  assert.equal(parseSiteDocument(withImage, plan), null)
+  const approvedPlan = { ...plan, sitePlan: { ...plan.sitePlan, assets: { logoUrl: '', imageUrls: ['https://images.example.test/dish.jpg'] } } }
+  assert.ok(parseSiteDocument(withImage, approvedPlan))
 })
