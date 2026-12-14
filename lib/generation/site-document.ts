@@ -12,6 +12,7 @@ export type SiteSection =
 export type SiteDocument = {
   schemaVersion: 1
   siteName: string
+  logo?: { url: string; alt: string }
   navigation: Array<{ label: string; path: string }>
   pages: Array<{
     id: string
@@ -72,6 +73,10 @@ function action(value: unknown): SiteAction | null {
 export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument | null {
   const root = object(input)
   const siteName = text(root.siteName, 120)
+  const rawLogo = root.logo == null ? undefined : object(root.logo)
+  const logoUrl = rawLogo ? text(rawLogo.url, 500) : null
+  const logoAlt = rawLogo ? text(rawLogo.alt, 180) : null
+  if (rawLogo && (!logoUrl || !/^https:\/\//i.test(logoUrl) || !logoAlt)) return null
   const rawPages = list(root.pages, 5)
   if (!siteName || !rawPages || rawPages.length < 3) return null
   const pages: SiteDocument['pages'] = []
@@ -207,7 +212,7 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
   }
 
   const navigation = pages.map(page => ({ label: page.title, path: page.path }))
-  return { schemaVersion: 1, siteName, navigation, pages }
+  return { schemaVersion: 1, siteName, ...(rawLogo ? { logo: { url: logoUrl!, alt: logoAlt! } } : {}), navigation, pages }
 }
 
 export function applySiteDocumentPatches(
