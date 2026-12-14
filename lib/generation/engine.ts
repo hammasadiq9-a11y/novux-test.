@@ -326,7 +326,7 @@ CONTENT AND EVIDENCE
 - Use supplied facts only. When details are unknown, omit them or explicitly say the owner must add them before launch.
 - Never create a fake contact form, checkout, booking confirmation, account system or payment flow.
 - Requested integrations are not live unless the application explicitly supplies them. Use honest enquiry guidance where a backend is unavailable.
-- Use supplied image URLs only. Do not invent image URLs or use placeholder-image services. If no genuine image is supplied, omit image fields and let the renderer create a designed visual treatment.
+- Use supplied image URLs only from the creative brief's assets.imageUrls. Do not invent image URLs or use placeholder-image services. If no genuine image is supplied, omit image fields and use a deliberate text-led hero. If assets.logoUrl is supplied, include it as the optional siteDocument.logo; otherwise omit the logo.
 - Write concrete, page-specific copy. Avoid generic slogans and filler.
 
 LINKS
