@@ -1,6 +1,6 @@
  'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { CreativeBrief } from '@/lib/generation/creative-brief'
 
 type Props = {
@@ -40,10 +40,9 @@ const helpStyle: React.CSSProperties = { color: '#858c99', fontSize: 12, lineHei
 
 export default function CreativeBriefWizard({ template, initialBusinessName, initialLocation, error, savedBrief, onGenerate }: Props) {
   const [brief, setBrief] = useState<CreativeBrief>(() => savedBrief ?? createInitialBrief(template, initialBusinessName, initialLocation))
-  const [step, setStep] = useState(0)
+  const [step, setStep] = useState(() => error ? 4 : 0)
   const [referenceInput, setReferenceInput] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (error) setStep(4) }, [error])
   const industry = brief.business.industry.toLowerCase()
   const offerPrompt = useMemo(() => {
     if (/restaurant|cafe|food|bakery/.test(industry)) return 'Describe your menu, cuisine, signature dishes or dining experience.'
