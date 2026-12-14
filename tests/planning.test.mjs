@@ -61,3 +61,9 @@ test('rejects invalid design tokens and missing design decisions', () => {
   delete incomplete.composition.hero
   assert.equal(parseCreativePlan(incomplete, blueprint, brief), null)
 })
+
+test('rejects design palettes with insufficient text contrast', () => {
+  const lowContrast = structuredClone(validPlan)
+  lowContrast.palette.muted = '#666666'
+  assert.equal(parseCreativePlan(lowContrast, blueprint, brief), null)
+})
