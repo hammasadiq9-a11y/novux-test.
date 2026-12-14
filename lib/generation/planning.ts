@@ -1,0 +1,174 @@
+export type PlannedPage = {
+  path: string
+  purpose: string
+  layout: string
+}
+
+export type CreativePlan = {
+  schemaVersion: 1
+  sitePlan: {
+    industry: string
+    audience: string
+    primaryGoal: string
+    pages: PlannedPage[]
+    confirmedFacts: string[]
+    unknowns: string[]
+  }
+  designSystem: {
+    concept: string
+    designRationale: string
+    palette: {
+      background: string
+      surface: string
+      text: string
+      muted: string
+      accent: string
+      accentUse: string
+    }
+    typography: {
+      display: string
+      body: string
+      hierarchy: string
+    }
+    composition: {
+      hero: string
+      grid: string
+      sections: string
+      navigation: string
+    }
+    imagery: {
+      subject: string
+      treatment: string
+      fallback: string
+    }
+    interaction: string[]
+    avoid: string[]
+  }
+}
+
+type BlueprintInput = {
+  industry: string
+  audience: string
+  primaryAction: string
+}
+
+type BriefInput = {
+  businessName: string
+  offering?: string
+  businessDescription?: string
+  city?: string
+  creativeBrief?: {
+    confirmedFacts?: string[]
+    unknowns?: string[]
+  }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+function requiredText(value: unknown, max = 900): string | null {
+  if (typeof value !== 'string') return null
+  const normalized = value.trim()
+  return normalized.length > 0 && normalized.length <= max ? normalized : null
+}
+
+function textList(value: unknown, maxItems = 10): string[] | null {
+  if (!Array.isArray(value) || value.length > maxItems) return null
+  const result = value.map(item => requiredText(item, 300))
+  return result.every((item): item is string => item !== null) ? result : null
+}
+
+function safePagePath(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const path = value.trim()
+  if (!/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(path)) return null
+  return path
+}
+
+function hex(value: unknown): string | null {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : null
+}
+
+export function parseCreativePlan(
+  input: unknown,
+  blueprint: BlueprintInput,
+  brief: BriefInput,
+): CreativePlan | null {
+  const root = record(input)
+  const palette = record(root.palette)
+  const typography = record(root.typography)
+  const composition = record(root.composition)
+  const imagery = record(root.imagery)
+  const rawPages = root.pageDirections
+  if (!Array.isArray(rawPages) || rawPages.length < 3 || rawPages.length > 5) return null
+
+  const pages: PlannedPage[] = []
+  for (const item of rawPages) {
+    const page = record(item)
+    const path = safePagePath(page.path)
+    const purpose = requiredText(page.purpose, 500)
+    const layout = requiredText(page.layout, 900)
+    if (!path || !purpose || !layout) return null
+    pages.push({ path, purpose, layout })
+  }
+
+  const paths = pages.map(page => page.path)
+  if (!paths.includes('/') || new Set(paths).size !== paths.length) return null
+
+  const concept = requiredText(root.concept, 180)
+  const designRationale = requiredText(root.designRationale, 900)
+  const background = hex(palette.background)
+  const surface = hex(palette.surface)
+  const textColor = hex(palette.text)
+  const muted = hex(palette.muted)
+  const accent = hex(palette.accent)
+  const accentUse = requiredText(palette.accentUse, 300)
+  const display = requiredText(typography.display, 160)
+  const body = requiredText(typography.body, 160)
+  const hierarchy = requiredText(typography.hierarchy, 500)
+  const hero = requiredText(composition.hero, 900)
+  const grid = requiredText(composition.grid, 500)
+  const sections = requiredText(composition.sections, 700)
+  const navigation = requiredText(composition.navigation, 500)
+  const subject = requiredText(imagery.subject, 500)
+  const treatment = requiredText(imagery.treatment, 500)
+  const fallback = requiredText(imagery.fallback, 500)
+  const interaction = textList(root.interaction, 10)
+  const avoid = textList(root.avoid, 10)
+
+  if (
+    !concept || !designRationale || !background || !surface || !textColor || !muted || !accent ||
+    !accentUse || !display || !body || !hierarchy || !hero || !grid || !sections || !navigation ||
+    !subject || !treatment || !fallback || !interaction || !avoid
+  ) return null
+
+  return {
+    schemaVersion: 1,
+    sitePlan: {
+      industry: blueprint.industry,
+      audience: blueprint.audience,
+      primaryGoal: blueprint.primaryAction,
+      pages,
+      confirmedFacts: brief.creativeBrief?.confirmedFacts ?? [
+        brief.businessName,
+        brief.offering ?? '',
+        brief.businessDescription ?? '',
+        brief.city ?? '',
+      ].filter(Boolean),
+      unknowns: brief.creativeBrief?.unknowns ?? [],
+    },
+    designSystem: {
+      concept,
+      designRationale,
+      palette: { background, surface, text: textColor, muted, accent, accentUse },
+      typography: { display, body, hierarchy },
+      composition: { hero, grid, sections, navigation },
+      imagery: { subject, treatment, fallback },
+      interaction,
+      avoid,
+    },
+  }
+}
