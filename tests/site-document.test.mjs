@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseSiteDocument } from '../lib/generation/site-document.ts'
 import { renderSiteDocument } from '../lib/generation/renderer.ts'
+import { auditGeneratedHtml, auditGeneratedWebsite } from '../lib/generation/engine.ts'
 
 const plan = {
   sitePlan: {
@@ -88,4 +89,16 @@ test('escapes business copy and rejects unsafe image URLs', () => {
   const unsafeImage = structuredClone(source)
   unsafeImage.pages[0].sections[0].image = { url: 'javascript:alert(1)', alt: 'Dish' }
   assert.equal(parseSiteDocument(unsafeImage, plan), null)
+})
+
+test('deterministic renderer output passes the existing structural and multi-page audits', () => {
+  const document = parseSiteDocument(source, plan)
+  assert.ok(document)
+  const rendered = renderSiteDocument(document, plan)
+  for (const page of rendered.pages) {
+    const audit = auditGeneratedHtml(page.html)
+    assert.equal(audit.score, 100, audit.warnings.join(' | '))
+  }
+  const websiteAudit = auditGeneratedWebsite(rendered.pages)
+  assert.equal(websiteAudit.score, 100, websiteAudit.warnings.join(' | '))
 })
