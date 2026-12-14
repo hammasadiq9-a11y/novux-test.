@@ -171,23 +171,26 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
 
   const paths = pages.map(page => page.path)
   if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length || new Set(pages.map(page => page.title.toLowerCase())).size !== pages.length) return null
-  const validPaths = new Set(paths)
-  const sectionIds = new Set(pages.flatMap(page => page.sections.map(section => section.id)))
-  const actions = pages.flatMap(page => page.sections.flatMap(section => {
-    if (section.type === 'hero') return [section.primaryAction, section.secondaryAction].filter((item): item is SiteAction => Boolean(item))
-    if (section.type === 'cta') return [section.action]
-    return []
-  }))
-  for (const item of actions) {
-    if (item.href.startsWith('#') && !sectionIds.has(item.href.slice(1))) return null
-    if (item.href.startsWith('/') && !item.href.startsWith('//')) {
-      const [destination, anchor] = item.href.split('#')
-      if (!validPaths.has(destination || '/')) return null
-      if (anchor && !sectionIds.has(anchor)) return null
+  const plannedPaths = new Set(plan.sitePlan.pages.map(page => page.path))
+  if (pages.length !== plannedPaths.size || paths.some(pagePath => !plannedPaths.has(pagePath))) return null
+
+  for (const page of pages) {
+    const localSectionIds = new Set(page.sections.map(section => section.id))
+    const actions = page.sections.flatMap(section => {
+      if (section.type === 'hero') return [section.primaryAction, section.secondaryAction].filter((item): item is SiteAction => Boolean(item))
+      if (section.type === 'cta') return [section.action]
+      return []
+    })
+    for (const item of actions) {
+      if (item.href.startsWith('#') && !localSectionIds.has(item.href.slice(1))) return null
+      if (item.href.startsWith('/') && !item.href.startsWith('//')) {
+        const [destination, anchor] = item.href.split('#')
+        const targetPage = pages.find(candidate => candidate.path === (destination || '/'))
+        if (!targetPage) return null
+        if (anchor && !targetPage.sections.some(section => section.id === anchor)) return null
+      }
     }
   }
-  const plannedPaths = new Set(plan.sitePlan.pages.map(page => page.path))
-  if (pages.some(page => !plannedPaths.has(page.path))) return null
 
   const navigation = pages.map(page => ({ label: page.title, path: page.path }))
   return { schemaVersion: 1, siteName, navigation, pages }
