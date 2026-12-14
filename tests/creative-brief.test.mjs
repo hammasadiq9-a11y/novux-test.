@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { normalizeCreativeBrief, toGenerationBriefFields } from '../lib/generation/creative-brief.ts'
+
+test('normalizes a structured creative brief and preserves unknowns', () => {
+  const result = normalizeCreativeBrief({
+    schemaVersion: 1,
+    business: { name: 'Northstar Legal', industry: 'law', description: 'A small legal practice', stage: 'established' },
+    offer: { productsServices: 'Commercial and employment law', differentiators: 'Plain-language advice' },
+    audience: { primary: 'Small businesses' },
+    strategy: { primaryGoal: 'Request a consultation' },
+    structure: { requiredPages: ['Home', 'Services', 'About', 'Contact'] },
+    visual: { direction: 'Editorial, calm and confident' },
+    functionality: { requested: ['Consultation enquiry'] },
+  })
+  assert.ok(result)
+  assert.equal(result.business.name, 'Northstar Legal')
+  assert.equal(result.source, 'creative-brief')
+  assert.ok(result.unknowns.includes('Business location'))
+  assert.deepEqual(toGenerationBriefFields(result).targetCustomer, 'Small businesses')
+})
+
+test('accepts legacy generation payloads during migration', () => {
+  const result = normalizeCreativeBrief({
+    businessName: 'Nova Studio',
+    offering: 'Brand design',
+    targetCustomer: 'Startups',
+    goal: 'Discuss a project',
+    brandFeel: 'Minimal',
+    template: 'agency',
+    city: 'Abuja',
+  })
+  assert.ok(result)
+  assert.equal(result.source, 'legacy')
+  assert.equal(result.business.location, 'Abuja')
+  assert.equal(result.offer.productsServices, 'Brand design')
+})
+
+test('rejects a brief without a business name and bounds user-controlled arrays', () => {
+  assert.equal(normalizeCreativeBrief({ schemaVersion: 1, business: {} }), null)
+  const result = normalizeCreativeBrief({
+    schemaVersion: 1,
+    business: { name: 'Studio' },
+    structure: { requiredPages: Array.from({ length: 30 }, (_, i) => 'Page ' + i) },
+  })
+  assert.ok(result)
+  assert.equal(result.structure.requiredPages.length, 12)
+})
