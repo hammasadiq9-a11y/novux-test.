@@ -59,9 +59,6 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
     value: Partial<CreativeBrief[K]>
   ) => setBrief(current => ({ ...current, [key]: { ...current[key], ...value } }))
 
-  const toggle = (list: string[], value: string, setter: (next: string[]) => void) => {
-    setter(list.includes(value) ? list.filter(item => item !== value) : [...list, value])
-  }
   const addReference = () => {
     const value = referenceInput.trim()
     if (!value) return
@@ -102,6 +99,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
 
   return (
     <main style={{ minHeight: '100vh', background: '#090a0d', color: '#f5f6f8', padding: '38px 20px 80px' }}>
+      <style>{`@media (max-width: 720px) { .novux-brief-layout { grid-template-columns: 1fr !important; } .novux-brief-aside { position: static !important; } .novux-brief-two-col { grid-template-columns: 1fr !important; } }`}</style>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 46 }}>
           <div style={{ fontWeight: 850, letterSpacing: '.12em', fontSize: 17 }}>NOV<span style={{ color: '#c7f36b' }}>UX</span></div>
@@ -114,7 +112,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
           </div>)}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 250px', gap: 34, alignItems: 'start' }}>
+        <div className="novux-brief-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 250px', gap: 34, alignItems: 'start' }}>
           <section style={{ minWidth: 0 }}>
             {step === 0 && <>
               {sectionTitle('01 · Business discovery', 'First, help Novux understand the business.', 'Start with what you know. You can leave details blank, and Novux will clearly separate confirmed information from assumptions.')}
@@ -129,7 +127,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                   <p style={helpStyle}>Choose the closest category. Novux will adapt its discovery questions and site structure to it.</p>
                 </div>
                 {field('Business description', brief.business.description, v => updateGroup('business', { description: v }), 'What does the business do? Who does it help? What should a new visitor understand?', 'This is the most useful field if you are unsure about the website direction.', true)}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="novux-brief-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   {field('Location (optional)', brief.business.location, v => updateGroup('business', { location: v }), 'City, region or online')}
                   <div>
                     <label style={labelStyle}>Business stage</label>
@@ -165,7 +163,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                 <div>
                   <label style={labelStyle}>Pages you want included</label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9 }}>
-                    {pageOptions.map(page => choice(page, brief.structure.requiredPages.includes(page), () => updateGroup('structure', { requiredPages: toggle(brief.structure.requiredPages, page, () => {}) ? brief.structure.requiredPages : brief.structure.requiredPages }))}
+                    {pageOptions.map(page => choice(page, brief.structure.requiredPages.includes(page), () => updateGroup('structure', { requiredPages: brief.structure.requiredPages.includes(page) ? brief.structure.requiredPages.filter(value => value !== page) : [...brief.structure.requiredPages, page] }))}
                   </div>
                   <p style={helpStyle}>Select the pages you know you need. Novux may recommend additional pages when they are important to the visitor journey.</p>
                 </div>
@@ -212,7 +210,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
             </>}
           </section>
 
-          <aside style={{ position: 'sticky', top: 20, border: '1px solid #252a33', borderRadius: 15, padding: 17, background: '#101217' }}>
+          <aside className="novux-brief-aside" style={{ position: 'sticky', top: 20, border: '1px solid #252a33', borderRadius: 15, padding: 17, background: '#101217' }}>
             <p style={{ color: '#c7f36b', fontSize: 10, letterSpacing: '.15em', fontWeight: 750 }}>NOVUX WILL USE</p>
             <p style={{ fontSize: 14, fontWeight: 700, marginTop: 12 }}>A business-specific plan</p>
             <ul style={{ paddingLeft: 17, color: '#9aa1ad', fontSize: 12, lineHeight: 1.9 }}>
