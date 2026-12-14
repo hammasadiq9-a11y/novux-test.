@@ -1,4 +1,5 @@
 import { auditGenerationSafety } from './quality-gates.ts'
+import type { NormalizedCreativeBrief } from './creative-brief.ts'
 
 export type GenerationBrief = {
   businessName: string
@@ -10,6 +11,7 @@ export type GenerationBrief = {
   businessDescription?: string
   city?: string
   reviews?: Array<{ author: string; rating: number; text: string }>
+  creativeBrief?: NormalizedCreativeBrief
 }
 
 export type Industry =
@@ -171,10 +173,12 @@ function inferAction(goal = '', industry: Industry): string {
 }
 
 export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
+  const creative = brief.creativeBrief
   const industry = classifyIndustry(brief.template, brief.offering)
-  const audience = brief.targetCustomer?.trim() || 'The audience most likely to need this offer'
-  const visualDirection = brief.brandFeel?.trim()
-    ? `Interpret the requested brand feel "${brief.brandFeel.trim()}" through a distinctive visual concept appropriate to ${industry}; do not apply a stock theme.`
+  const audience = creative?.audience.primary || brief.targetCustomer?.trim() || 'The audience most likely to need this offer'
+  const requestedDirection = creative?.visual.direction || brief.brandFeel?.trim()
+  const visualDirection = requestedDirection
+    ? `Interpret the requested brand feel "${requestedDirection}" through a distinctive visual concept appropriate to ${industry}; do not apply a stock theme.`
     : `Choose a distinctive visual concept appropriate to ${industry}, the offer and its audience. Avoid predictable category clichés.`
 
   return {
@@ -206,6 +210,9 @@ export function buildDesignBlueprint(brief: GenerationBrief): DesignBlueprint {
     ],
     sections: SECTION_PLANS[industry],
     interactionRequirements: [
+      ...(creative?.functionality.requested.length
+        ? creative.functionality.requested.map((feature) => `Requested capability: ${feature}. Implement only when the required integration exists; otherwise label it as a setup-required preview.`)
+        : []),
       'Every navigation item must point to a real section or valid destination.',
       'Every visible CTA must perform a meaningful action using only supplied contact details or real page anchors.',
       'Forms must have associated labels, appropriate input types and an honest submission path; do not imply a backend exists when it does not.',
@@ -227,6 +234,7 @@ ${JSON.stringify({
   requestedBrandFeel: brief.brandFeel ?? '',
   description: brief.businessDescription ?? '',
   location: brief.city ?? '',
+  fullCreativeBrief: brief.creativeBrief ?? null,
   industry: blueprint.industry,
   primaryAction: blueprint.primaryAction,
   layoutArchetype: blueprint.layoutArchetype,
