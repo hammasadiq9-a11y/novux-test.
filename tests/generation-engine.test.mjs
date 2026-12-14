@@ -225,7 +225,7 @@ test('structured generation prompt requests validated site documents instead of 
     goal: 'Request a consultation',
   })
   const prompt = buildStructuredGenerationSystemPrompt(blueprint)
-  assert.match(prompt, /Do NOT write HTML, CSS, JavaScript or Markdown/)
+  assert.match(prompt, /do NOT write HTML, CSS, JavaScript or Markdown/)
   assert.match(prompt, /SiteDocument/)
   assert.match(prompt, /Never invent testimonials, reviews, awards/)
   assert.match(prompt, /hero, text, cards, list, gallery, faq, cta, contact/)
