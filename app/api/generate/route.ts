@@ -25,7 +25,7 @@ const MAX_GENERATED_HTML = 600_000
 const ALLOWED_TEMPLATES = new Set([
   'agency', 'restaurant', 'portfolio', 'saas', 'ecommerce', 'barbershop',
   'pharmacy', 'law', 'realestate', 'church', 'startup', 'nonprofit',
-  'professional-services', 'healthcare', 'education', 'hospitality',
+  'professional-services', 'healthcare', 'education', 'hospitality', 'construction',
   'community', 'local-business',
 ])
 
@@ -153,10 +153,6 @@ async function createCreativeDirection(
     console.error('Creative direction planning error:', error)
     return null
   }
-}
-
-function cleanText(value: unknown, max: number): string {
-  return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
 export async function POST(req: NextRequest) {
