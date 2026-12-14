@@ -196,7 +196,7 @@ export function toGenerationBriefFields(brief: NormalizedCreativeBrief) {
     targetCustomer: brief.audience.primary,
     goal: brief.strategy.primaryGoal,
     brandFeel: brief.visual.direction,
-    template: brief.business.industry || brief.structure.siteType || 'other',
+    template: brief.business.industry || 'other',
     businessDescription: brief.business.description,
     city: brief.business.location,
   }
