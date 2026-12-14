@@ -8,6 +8,7 @@ import {
   hasCriticalGenerationSafetyFailures,
   buildDesignBlueprint,
   buildGenerationSystemPrompt,
+  buildStructuredGenerationSystemPrompt,
 } from '../lib/generation/engine.ts'
 
 const briefs = [
@@ -213,4 +214,20 @@ test('uses approved creative brief details in the design blueprint', () => {
   const prompt = buildGenerationSystemPrompt(blueprint)
   assert.match(prompt, /Practice areas/)
   assert.match(prompt, /Appointment booking/)
+})
+
+test('structured generation prompt requests validated site documents instead of arbitrary HTML', () => {
+  const blueprint = buildDesignBlueprint({
+    businessName: 'Northstar Legal',
+    template: 'law',
+    offering: 'Commercial law services',
+    targetCustomer: 'Small businesses',
+    goal: 'Request a consultation',
+  })
+  const prompt = buildStructuredGenerationSystemPrompt(blueprint)
+  assert.match(prompt, /Do NOT write HTML, CSS, JavaScript or Markdown/)
+  assert.match(prompt, /SiteDocument/)
+  assert.match(prompt, /Never invent testimonials, reviews, awards/)
+  assert.match(prompt, /hero, text, cards, list, gallery, faq, cta, contact/)
+  assert.match(prompt, /Return ONLY valid JSON/)
 })
