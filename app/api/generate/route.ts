@@ -406,9 +406,10 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
       ?.map((part: { text?: string }) => part.text ?? '')
       .join('') ?? ''
     let pages: Array<{ id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }>
+    let siteDocument: SiteDocument | null = null
     try {
       const parsed = JSON.parse(rawOutput.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
-      const siteDocument = parseSiteDocument(parsed.siteDocument ?? parsed, creativeDirection)
+      siteDocument = parseSiteDocument(parsed.siteDocument ?? parsed, creativeDirection)
       if (!siteDocument) throw new Error('The structured site document did not pass schema validation')
       Object.assign(state, { siteDocument })
       const rendered = renderSiteDocument(siteDocument, creativeDirection)
@@ -433,41 +434,43 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
       return NextResponse.json({ error: 'The generated pages failed project validation. Please try again.' }, { status: 502 })
     }
 
+    if (!siteDocument) {
+      await releaseReservation()
+      return NextResponse.json({ error: 'The structured website document could not be validated.', code: 'SITE_DOCUMENT_INVALID' }, { status: 502 })
+    }
+
+    let finalSiteDocument = siteDocument
     let finalPages = pages
     let audits = finalPages.map(page => ({ path: page.path, audit: auditGeneratedHtml(page.html) }))
     let websiteAudit = auditGeneratedWebsite(finalPages)
     const needsRepair = audits.some(item =>
       item.audit.score < 70 || hasCriticalGenerationSafetyFailures(item.audit)
     ) || websiteAudit.score < 85 || hasCriticalWebsiteFailures(websiteAudit)
+    let repairApplied = false
 
     if (needsRepair) {
       const repairWarnings = [
         ...audits.flatMap(item => item.audit.warnings.map(warning => `${item.path}: ${warning}`)),
         ...websiteAudit.warnings,
       ]
-      console.info('Generated website needs one repair pass:', repairWarnings)
-      const repairedPages = await repairGeneratedWebsite(apiKey, brief, finalPages, repairWarnings)
-      const repairedPaths = repairedPages?.map(page => page?.path) ?? []
-      const repairedIds = repairedPages?.map(page => page?.id) ?? []
-      const repairedHome = repairedPages?.find(page => page?.path === '/')
-      const repairedIsValid = Boolean(repairedPages && repairedPages.every(page =>
-        page && typeof page.id === 'string' && /^[a-z0-9-]{1,60}$/.test(page.id) &&
-        typeof page.path === 'string' && /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(page.path) &&
-        typeof page.title === 'string' && page.title.length > 0 && page.title.length <= 120 &&
-        typeof page.html === 'string' && validateHtml(page.html, MAX_GENERATED_HTML)
-      ) && repairedHome && new Set(repairedPaths).size === repairedPaths.length &&
-        new Set(repairedIds).size === repairedIds.length)
-
-      if (repairedIsValid && repairedPages) {
+      console.info('Generated website needs section-level repair:', repairWarnings)
+      const repairedDocument = await repairSiteDocument(apiKey, brief, finalSiteDocument, creativeDirection, repairWarnings)
+      if (repairedDocument) {
+        const repairedPages = renderSiteDocument(repairedDocument, creativeDirection).pages
         const repairedPageAudits = repairedPages.map(page => ({ path: page.path, audit: auditGeneratedHtml(page.html) }))
         const repairedWebsiteAudit = auditGeneratedWebsite(repairedPages)
         const repairPassed = repairedPageAudits.every(item =>
           item.audit.score >= 70 && !hasCriticalGenerationSafetyFailures(item.audit)
-        ) && repairedWebsiteAudit.score >= 85 && !hasCriticalWebsiteFailures(repairedWebsiteAudit)
+        ) && repairedWebsiteAudit.score >= 85 && !hasCriticalWebsiteFailures(repairedWebsiteAudit) &&
+          repairedPages.every(page => validateHtml(page.html, MAX_GENERATED_HTML))
+
         if (repairPassed) {
+          finalSiteDocument = repairedDocument
           finalPages = repairedPages
           audits = repairedPageAudits
           websiteAudit = repairedWebsiteAudit
+          repairApplied = true
+          Object.assign(state, { siteDocument: finalSiteDocument })
         }
       }
     }
@@ -500,6 +503,7 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
         websiteScore: websiteAudit.score,
         websiteChecks: websiteAudit.checks,
         repairAttempted: needsRepair,
+        repairApplied,
         pageScores: audits.map(item => ({ path: item.path, score: item.audit.score })),
         warnings: audits.flatMap(item => item.audit.warnings.map(warning => ({ path: item.path, warning }))),
       },
