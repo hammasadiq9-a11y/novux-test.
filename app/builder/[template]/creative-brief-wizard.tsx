@@ -55,8 +55,8 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
     return 'Describe the products or services you provide. Include useful details, not marketing slogans.'
   }, [industry])
 
-  const update = <K extends keyof CreativeBrief>(key: K, value: CreativeBrief[K]) => setBrief(current => ({ ...current, [key]: value }))
-  const updateGroup = <K extends 'business' | 'offer' | 'audience' | 'strategy' | 'structure' | 'visual' | 'functionality' | 'assets'>(
+  const update = <K extends keyof CreativeBrief,>(key: K, value: CreativeBrief[K]) => setBrief(current => ({ ...current, [key]: value }))
+  const updateGroup = <K extends 'business' | 'offer' | 'audience' | 'strategy' | 'structure' | 'visual' | 'functionality' | 'assets',>(
     key: K,
     value: Partial<CreativeBrief[K]>
   ) => setBrief(current => ({ ...current, [key]: { ...current[key], ...value } }))
