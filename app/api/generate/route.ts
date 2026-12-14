@@ -32,14 +32,6 @@ const ALLOWED_TEMPLATES = new Set([
   'community', 'local-business',
 ])
 
-type GeneratedPage = {
-  id: string
-  path: string
-  title: string
-  html: string
-  seo?: { title?: string; description?: string }
-}
-
 function applySiteDocumentPatches(
   document: SiteDocument,
   rawPatches: unknown,
@@ -65,7 +57,7 @@ function applySiteDocumentPatches(
     const sectionIndex = page.sections.findIndex(item => item.id === sectionId)
     if (sectionIndex < 0 || !patch.replacement || typeof patch.replacement !== 'object' || Array.isArray(patch.replacement)) return null
     const replacement = patch.replacement as Record<string, unknown>
-    if (replacement.id !== sectionId) return null
+    if (replacement.id !== sectionId || replacement.type !== page.sections[sectionIndex].type) return null
     page.sections[sectionIndex] = replacement as unknown as SiteSection
   }
 
