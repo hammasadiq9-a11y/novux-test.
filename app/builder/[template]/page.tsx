@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import gsap from 'gsap'
 import { supabase } from '@/lib/supabase'
 import CreativeBriefWizard from './creative-brief-wizard'
@@ -576,7 +576,6 @@ function BuilderView({ generatedCode, businessName, template, onReset, projectId
 // ─── Main builder page ────────────────────────────────────────────────────────
 export default function BuilderPage() {
   const params       = useParams()
-  const router       = useRouter()
   const searchParams = useSearchParams()
   const template     = params.template as string
 
