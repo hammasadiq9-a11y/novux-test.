@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -47,3 +47,18 @@ jobs:
         run: npx tsc --noEmit
       - name: Production build
         run: npm run build
+      - name: Install isolated Playwright runtime
+        run: npm install --prefix /tmp/novux-browser-qa --no-save playwright@1.56.1
+      - name: Install Chromium
+        run: /tmp/novux-browser-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Rendered-site browser QA
+        env:
+          PLAYWRIGHT_MODULE: /tmp/novux-browser-qa/node_modules/playwright
+        run: node --experimental-strip-types scripts/browser-qa.mjs
+      - name: Upload browser QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: novux-browser-qa
+          path: artifacts/browser-qa/
+          if-no-files-found: ignore

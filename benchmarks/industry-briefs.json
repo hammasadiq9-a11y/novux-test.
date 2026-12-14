@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "restaurant",
+      "brief": {
+        "schemaVersion": 1,
+        "business": {
+          "name": "Saffron Table",
+          "industry": "restaurant",
+          "location": "Abuja",
+          "description": "A neighbourhood restaurant sharing contemporary West African food.",
+          "industryDetails": "Menu categories, dining experience and seasonal dishes.",
+          "stage": "established"
+        },
+        "offer": {
+          "productsServices": "Dine-in meals and seasonal menu",
+          "differentiators": "Owner-confirmed recipes and a welcoming dining room.",
+          "pricePosition": ""
+        },
+        "audience": {
+          "primary": "Local diners and visitors",
+          "secondary": "Families and small groups",
+          "market": "Abuja"
+        },
+        "strategy": {
+          "primaryGoal": "Get reservations or enquiries",
+          "secondaryGoals": [],
+          "desiredAction": "Contact the restaurant"
+        },
+        "structure": {
+          "siteType": "restaurant",
+          "requiredPages": [
+            "Home",
+            "Menu",
+            "About",
+            "Visit"
+          ],
+          "additionalContent": "Visitor information and menu details."
+        },
+        "visual": {
+          "direction": "Warm editorial dining identity",
+          "preferredColors": "Earth, cream and deep green",
+          "avoid": "Generic gradients",
+          "references": []
+        },
+        "functionality": {
+          "requested": [
+            "Menu navigation",
+            "Reservations"
+          ],
+          "notes": "Reservation integration must be configured."
+        },
+        "assets": {
+          "logoUrl": "",
+          "imageUrls": [],
+          "existingWebsite": "",
+          "contentNotes": ""
+        },
+        "notes": ""
+      }
+    },
+    {
+      "id": "law",
+      "brief": {
+        "schemaVersion": 1,
+        "business": {
+          "name": "Northstar Legal",
+          "industry": "law",
+          "location": "Abuja",
+          "description": "A commercial law practice serving small and growing businesses.",
+          "industryDetails": "Commercial contracts, employment advice and dispute resolution.",
+          "stage": "established"
+        },
+        "offer": {
+          "productsServices": "Commercial and employment law",
+          "differentiators": "Plain-language legal guidance",
+          "pricePosition": ""
+        },
+        "audience": {
+          "primary": "Small business owners and founders",
+          "secondary": "Operations leaders",
+          "market": "Nigeria"
+        },
+        "strategy": {
+          "primaryGoal": "Get consultation enquiries",
+          "secondaryGoals": [],
+          "desiredAction": "Request a consultation"
+        },
+        "structure": {
+          "siteType": "professional-services",
+          "requiredPages": [
+            "Home",
+            "Practice areas",
+            "About",
+            "Contact"
+          ],
+          "additionalContent": "Explain the consultation process."
+        },
+        "visual": {
+          "direction": "Editorial, calm and authoritative",
+          "preferredColors": "Ink, ivory and muted bronze",
+          "avoid": "Corporate stock photography",
+          "references": []
+        },
+        "functionality": {
+          "requested": [
+            "Consultation enquiry"
+          ],
+          "notes": "No live calendar integration is configured."
+        },
+        "assets": {
+          "logoUrl": "",
+          "imageUrls": [],
+          "existingWebsite": "",
+          "contentNotes": ""
+        },
+        "notes": ""
+      }
+    },
+    {
+      "id": "ecommerce",
+      "brief": {
+        "schemaVersion": 1,
+        "business": {
+          "name": "Morrow Goods",
+          "industry": "ecommerce",
+          "location": "Online",
+          "description": "An online store for home and lifestyle products.",
+          "industryDetails": "Homeware, accessories, product categories and delivery information.",
+          "stage": "new"
+        },
+        "offer": {
+          "productsServices": "Home and lifestyle products",
+          "differentiators": "Carefully selected collections",
+          "pricePosition": "Mid-range"
+        },
+        "audience": {
+          "primary": "People furnishing and refreshing their homes",
+          "secondary": "Gift buyers",
+          "market": "Nationwide"
+        },
+        "strategy": {
+          "primaryGoal": "Sell products online",
+          "secondaryGoals": [],
+          "desiredAction": "Explore the collection"
+        },
+        "structure": {
+          "siteType": "ecommerce",
+          "requiredPages": [
+            "Home",
+            "Products",
+            "About",
+            "Delivery & returns"
+          ],
+          "additionalContent": "Product detail and fulfilment information."
+        },
+        "visual": {
+          "direction": "Quiet, tactile and product-led",
+          "preferredColors": "Warm white, charcoal and natural tones",
+          "avoid": "Busy gradients",
+          "references": []
+        },
+        "functionality": {
+          "requested": [
+            "Product catalogue",
+            "Shopping cart"
+          ],
+          "notes": "Checkout requires a payment integration."
+        },
+        "assets": {
+          "logoUrl": "",
+          "imageUrls": [],
+          "existingWebsite": "",
+          "contentNotes": ""
+        },
+        "notes": ""
+      }
+    },
+    {
+      "id": "saas",
+      "brief": {
+        "schemaVersion": 1,
+        "business": {
+          "name": "RelayDesk",
+          "industry": "saas",
+          "location": "Remote",
+          "description": "A software product helping small teams manage customer support requests.",
+          "industryDetails": "Shared inbox, assignment workflows, customer history and reporting.",
+          "stage": "idea"
+        },
+        "offer": {
+          "productsServices": "Customer support software",
+          "differentiators": "Simple workflows for small teams",
+          "pricePosition": "Not decided"
+        },
+        "audience": {
+          "primary": "Small support teams and founders",
+          "secondary": "Operations managers",
+          "market": "International"
+        },
+        "strategy": {
+          "primaryGoal": "Introduce a new product",
+          "secondaryGoals": [],
+          "desiredAction": "Join the product waitlist"
+        },
+        "structure": {
+          "siteType": "saas",
+          "requiredPages": [
+            "Home",
+            "Features",
+            "Pricing",
+            "FAQ",
+            "Contact"
+          ],
+          "additionalContent": "Product roadmap and onboarding explanation."
+        },
+        "visual": {
+          "direction": "Precise, modern and confident",
+          "preferredColors": "Midnight blue and electric lime",
+          "avoid": "Generic gradient blobs",
+          "references": []
+        },
+        "functionality": {
+          "requested": [
+            "Product signup"
+          ],
+          "notes": "Signup requires an authentication integration."
+        },
+        "assets": {
+          "logoUrl": "",
+          "imageUrls": [],
+          "existingWebsite": "",
+          "contentNotes": ""
+        },
+        "notes": ""
+      }
+    },
+    {
+      "id": "construction",
+      "brief": {
+        "schemaVersion": 1,
+        "business": {
+          "name": "Cedar Works",
+          "industry": "construction",
+          "location": "Abuja",
+          "description": "A construction company delivering residential and commercial projects.",
+          "industryDetails": "Residential builds, renovations, project management and service areas.",
+          "stage": "established"
+        },
+        "offer": {
+          "productsServices": "Construction, renovation and project management",
+          "differentiators": "A clear project process and direct communication",
+          "pricePosition": "Quote-based"
+        },
+        "audience": {
+          "primary": "Property owners and developers",
+          "secondary": "Commercial operators",
+          "market": "Abuja and nearby areas"
+        },
+        "strategy": {
+          "primaryGoal": "Get project enquiries",
+          "secondaryGoals": [],
+          "desiredAction": "Request a project discussion"
+        },
+        "structure": {
+          "siteType": "construction",
+          "requiredPages": [
+            "Home",
+            "Services",
+            "Projects",
+            "About",
+            "Contact"
+          ],
+          "additionalContent": "Project process and service coverage."
+        },
+        "visual": {
+          "direction": "Architectural, grounded and material-led",
+          "preferredColors": "Stone, graphite and warm timber",
+          "avoid": "Overly playful design",
+          "references": []
+        },
+        "functionality": {
+          "requested": [
+            "Project enquiry"
+          ],
+          "notes": "No enquiry backend is configured."
+        },
+        "assets": {
+          "logoUrl": "",
+          "imageUrls": [],
+          "existingWebsite": "",
+          "contentNotes": ""
+        },
+        "notes": ""
+      }
+    },
+    {
+      "id": "portfolio",
+      "brief": {
+        "schemaVersion": 1,
+        "business": {
+          "name": "Amara Okoye",
+          "industry": "portfolio",
+          "location": "Lagos",
+          "description": "An independent product designer building digital experiences for growing companies.",
+          "industryDetails": "Product design, UX strategy, design systems and selected case studies.",
+          "stage": "established"
+        },
+        "offer": {
+          "productsServices": "Product design and UX strategy",
+          "differentiators": "Research-led design and clear product thinking",
+          "pricePosition": "Project-based"
+        },
+        "audience": {
+          "primary": "Startup founders and product leaders",
+          "secondary": "Design teams",
+          "market": "International"
+        },
+        "strategy": {
+          "primaryGoal": "Showcase work",
+          "secondaryGoals": [],
+          "desiredAction": "Discuss a project"
+        },
+        "structure": {
+          "siteType": "portfolio",
+          "requiredPages": [
+            "Home",
+            "Portfolio",
+            "About",
+            "Contact"
+          ],
+          "additionalContent": "Selected case studies and working approach."
+        },
+        "visual": {
+          "direction": "Expressive editorial portfolio",
+          "preferredColors": "Monochrome with one vivid accent",
+          "avoid": "Generic agency template",
+          "references": []
+        },
+        "functionality": {
+          "requested": [
+            "Project gallery",
+            "Contact enquiries"
+          ],
+          "notes": "No contact backend is configured."
+        },
+        "assets": {
+          "logoUrl": "",
+          "imageUrls": [],
+          "existingWebsite": "",
+          "contentNotes": ""
+        },
+        "notes": ""
+      }
+    }
+  ]
+}
