@@ -304,6 +304,7 @@ SITE STRUCTURE
 - Return exactly one structured site document with 3 to 5 pages, including /.
 - Include every requested page when the list fits within the limit. Use the approved site plan paths provided in the user message.
 - Every page must begin with exactly one hero section and contain at least two additional useful sections.
+- Each page must contain roughly 100 words of useful, page-specific copy, excluding shared navigation and footer. Do not pad with repeated copy.
 - Give each page a clear purpose and distinct content. Do not duplicate sections to reach the minimum.
 - Use only these section types: hero, text, cards, list, gallery, faq, cta, contact.
 - Use section IDs that are unique within each page, lowercase and hyphenated.
