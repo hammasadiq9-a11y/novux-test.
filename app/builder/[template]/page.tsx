@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import gsap from 'gsap'
 import { supabase } from '@/lib/supabase'
+import CreativeBriefWizard from './creative-brief-wizard'
+import type { CreativeBrief } from '@/lib/generation/creative-brief'
 
 const FONTS = `
   @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
@@ -646,10 +648,9 @@ export default function BuilderPage() {
   const searchParams = useSearchParams()
   const template     = params.template as string
 
-  const TOTAL_STEPS = 6
-
   const [step,           setStep]           = useState(() => searchParams.get('business_name') ? 2 : 1)
   const [businessName,   setBusinessName]   = useState(searchParams.get('business_name') ?? '')
+  const [creativeBrief, setCreativeBrief] = useState<CreativeBrief | null>(null)
   const [offering,       setOffering]       = useState('')
   const [city,           setCity]           = useState(searchParams.get('city') ?? '')
   const [targetCustomer, setTargetCustomer] = useState('')
@@ -669,7 +670,7 @@ export default function BuilderPage() {
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => { gsap.fromTo(navRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }) }, [])
 
-  const generateOne = async (batchId: string, variationIndex: 1 | 2): Promise<{ html: string; pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>; state: object }> => {
+  const generateOne = async (batchId: string, variationIndex: 1 | 2, brief: CreativeBrief): Promise<{ html: string; pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>; state: object }> => {
     const { data: { session } } = await supabase.auth.getSession()
     const res  = await fetch('/api/generate', {
       method: 'POST',
@@ -677,7 +678,7 @@ export default function BuilderPage() {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${session?.access_token ?? ''}`,
       },
-      body: JSON.stringify({ businessName, offering, city, targetCustomer, goal, brandFeel, template, batchId, variationIndex }),
+      body: JSON.stringify({ creativeBrief: brief, template, batchId, variationIndex }),
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -691,12 +692,21 @@ export default function BuilderPage() {
   }
   
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (approvedBrief?: CreativeBrief) => {
+    const activeBrief = approvedBrief ?? creativeBrief
+    if (!activeBrief) return
+    setCreativeBrief(activeBrief)
+    setBusinessName(activeBrief.business.name)
+    setOffering(activeBrief.offer.productsServices)
+    setCity(activeBrief.business.location)
+    setTargetCustomer(activeBrief.audience.primary)
+    setGoal(activeBrief.strategy.primaryGoal)
+    setBrandFeel(activeBrief.visual.direction)
     setIsError(false); setStep(7); setReadyCount(0)
     try {
       // Both variations belong to one brief and therefore share one quota reservation.
       const batchId = crypto.randomUUID()
-      const results = await Promise.allSettled([generateOne(batchId, 1), generateOne(batchId, 2)])
+      const results = await Promise.allSettled([generateOne(batchId, 1, activeBrief), generateOne(batchId, 2, activeBrief)])
       const successful = results
         .filter((result): result is PromiseFulfilledResult<{ html: string; pages: Array<{ id: string; path: string; title: string; html: string; seo?: object }>; state: object }> => result.status === 'fulfilled')
         .map(result => result.value)
@@ -751,139 +761,19 @@ export default function BuilderPage() {
   }
 
   const handleReset = () => {
-    setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
+    setCreativeBrief(null); setStep(1); setGeneratedCode(''); setVariations([]); setBusinessName(''); setOffering(''); setCity(''); setTargetCustomer(''); setGoal(''); setBrandFeel(''); setCurrentState(null); setReadyCount(0); setIsError(false); setProjectId(null); setPreviewToken(null)
   }
 
   if (step === 9 && generatedCode)           return <><style>{FONTS}</style><BuilderView generatedCode={generatedCode} businessName={businessName} template={template} onReset={handleReset} projectId={projectId} previewToken={previewToken} saveError={saveError} /></>
   if (step === 8 && variations.length > 0) return <><style>{FONTS}</style><VariationPicker projects={generatedProjects} onPick={handlePick} onRegenerate={handleGenerate} /></>
   if (step === 7)                            return <><style>{FONTS}</style><LoadingView count={readyCount} /></>
 
-  return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
-      <style>{FONTS}</style>
-      <nav ref={navRef} style={{ position: 'sticky', top: 0, zIndex: 50, opacity: 0, borderBottom: '1px solid var(--border)', padding: '1rem 2.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', backdropFilter: 'blur(20px)', backgroundColor: 'rgba(5,5,5,0.9)' }}>
-        <span style={{ fontFamily: 'var(--f-label)', fontSize: '1.3rem', letterSpacing: '0.06em', cursor: 'pointer' }} onClick={() => router.push('/')}>
-          NOV<span style={{ color: 'var(--accent)' }}>UX</span>
-        </span>
-        <Btn variant="ghost" size="sm" onClick={() => router.push('/templates')}>← Templates</Btn>
-      </nav>
 
-      <main style={{ maxWidth: '680px', margin: '0 auto', padding: '5rem 2rem 10rem' }}>
-        {step <= TOTAL_STEPS && <StepRail current={step} total={TOTAL_STEPS} />}
-
-        {step === 1 && (
-          <StepPanel stepNum={1}>
-            <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>BUSINESS NAME</Label>
-              <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s your<br />business called?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>This appears throughout your website — headers, footers, metadata.</p>
-            </div>
-            <Input autoFocus value={businessName} onChange={setBusinessName} onKeyDown={e => e.key === 'Enter' && businessName && setStep(2)} placeholder="e.g. Nova Studio, John's Bakery, Pulse Agency…" />
-            <Btn variant="accent" size="lg" fullWidth disabled={!businessName} onClick={() => setStep(2)}>Continue →</Btn>
-          </StepPanel>
-        )}
-
-        {step === 2 && (
-          <StepPanel stepNum={2}>
-            <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>YOUR OFFERING</Label>
-              <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What do<br />you offer?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Products, services, skills — be as specific as you like.</p>
-            </div>
-            <Textarea value={offering} onChange={setOffering} placeholder="e.g. Premium haircuts and beard grooming for men. Walk-ins welcome, card payments accepted…" rows={4} />
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(1)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!offering} onClick={() => setStep(3)}>Continue →</Btn>
-            </div>
-          </StepPanel>
-        )}
-
-        {step === 3 && (
-          <StepPanel stepNum={3}>
-            <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>LOCATION</Label>
-              <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Where are<br />you based?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>The AI writes copy that resonates with your local market.</p>
-            </div>
-            <Input autoFocus value={city} onChange={setCity} onKeyDown={e => e.key === 'Enter' && city && setStep(4)} placeholder="e.g. Lagos, London, Dubai, New York…" />
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(2)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!city} onClick={() => setStep(4)}>Continue →</Btn>
-            </div>
-          </StepPanel>
-        )}
-
-        {step === 4 && (
-          <StepPanel stepNum={4}>
-            <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>TARGET CUSTOMER</Label>
-              <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>Who&apos;s your<br />customer?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>The AI tailors every design decision and line of copy to them.</p>
-            </div>
-            <Input autoFocus value={targetCustomer} onChange={setTargetCustomer} onKeyDown={e => e.key === 'Enter' && targetCustomer && setStep(5)} placeholder="e.g. Young professionals aged 25–40 looking for premium grooming…" />
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(3)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!targetCustomer} onClick={() => setStep(5)}>Continue →</Btn>
-            </div>
-          </StepPanel>
-        )}
-
-        {step === 5 && (
-          <StepPanel stepNum={5}>
-            <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>PRIMARY GOAL</Label>
-              <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s the<br />main goal?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Shapes the layout, call-to-actions, and copywriting structure.</p>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-              {[
-                { label: 'Get calls & enquiries',    sub: 'Phone CTA, contact forms, hours' },
-                { label: 'Sell products online',      sub: 'Product grid, cart, checkout flow' },
-                { label: 'Build trust & credibility', sub: 'Testimonials, credentials, about' },
-                { label: 'Showcase my work',          sub: 'Portfolio grid, case studies' },
-              ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={goal === opt.label} onClick={() => setGoal(opt.label)} />)}
-            </div>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(4)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!goal} onClick={() => setStep(6)}>Continue →</Btn>
-            </div>
-          </StepPanel>
-        )}
-
-        {step === 6 && (
-          <StepPanel stepNum={6}>
-            <div>
-              <Label style={{ display: 'block', marginBottom: '1rem' }}>BRAND FEEL</Label>
-              <Rule style={{ marginBottom: '1.75rem' }} />
-              <h2 style={{ fontFamily: 'var(--f-display)', fontSize: 'clamp(2.25rem,6vw,4rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 0.95, marginBottom: '1rem' }}>What&apos;s your<br />brand feel?</h2>
-              <p style={{ fontFamily: 'var(--f-body)', color: 'var(--muted)', fontSize: '0.95rem', lineHeight: 1.6 }}>Sets the visual tone — typography, color palette, motion style.</p>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-              {[
-                { label: 'Bold & powerful',          sub: 'Heavy type, strong contrast, energy' },
-                { label: 'Minimal & clean',          sub: 'Whitespace, restraint, clarity' },
-                { label: 'Elegant & premium',        sub: 'Refined, serif, considered luxury' },
-                { label: 'Playful & friendly',       sub: 'Warm, rounded, approachable' },
-                { label: 'Professional & corporate', sub: 'Trustworthy, structured, formal' },
-              ].map(opt => <SelectCard key={opt.label} label={opt.label} sub={opt.sub} active={brandFeel === opt.label} onClick={() => setBrandFeel(opt.label)} />)}
-            </div>
-            {isError && (
-              <div style={{ padding: '0.875rem 1.25rem', backgroundColor: 'rgba(255,77,77,0.06)', border: '1px solid rgba(255,77,77,0.18)', borderRadius: '10px' }}>
-                <p style={{ fontFamily: 'var(--f-body)', fontSize: '0.825rem', color: 'var(--danger)' }}>{errorMessage || 'Generation failed. Check your API credits and try again.'}</p>
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Btn variant="ghost" size="lg" fullWidth onClick={() => setStep(5)}>← Back</Btn>
-              <Btn variant="accent" size="lg" fullWidth disabled={!brandFeel} onClick={handleGenerate}>Generate 2 Variations ✦</Btn>
-            </div>
-          </StepPanel>
-        )}
-      </main>
-    </div>
-  )
+  return <CreativeBriefWizard
+    template={template}
+    initialBusinessName={searchParams.get('business_name') ?? ''}
+    initialLocation={searchParams.get('city') ?? ''}
+    error={isError ? (errorMessage || 'Website generation failed. Please try again.') : undefined}
+    onGenerate={handleGenerate}
+  />
 }
