@@ -1,0 +1,178 @@
+export type SiteAction = { label: string; href: string }
+export type SiteSection =
+  | { id: string; type: 'hero'; variant: 'split' | 'editorial' | 'centered' | 'full-bleed'; eyebrow?: string; heading: string; body: string; primaryAction?: SiteAction; secondaryAction?: SiteAction; image?: { url: string; alt: string } }
+  | { id: string; type: 'text'; variant: 'narrow' | 'wide' | 'split'; heading: string; body: string }
+  | { id: string; type: 'cards'; variant: 'services' | 'features' | 'editorial'; heading: string; intro?: string; items: Array<{ title: string; description: string }> }
+  | { id: string; type: 'list'; variant: 'steps' | 'menu' | 'plain'; heading: string; intro?: string; items: Array<{ title: string; description: string }> }
+  | { id: string; type: 'gallery'; heading: string; items: Array<{ title: string; imageUrl: string; alt: string; description?: string }> }
+  | { id: string; type: 'faq'; heading: string; items: Array<{ question: string; answer: string }> }
+  | { id: string; type: 'cta'; heading: string; body: string; action: SiteAction }
+  | { id: string; type: 'contact'; heading: string; body: string; email?: string; phone?: string; address?: string }
+
+export type SiteDocument = {
+  schemaVersion: 1
+  siteName: string
+  navigation: Array<{ label: string; path: string }>
+  pages: Array<{
+    id: string
+    path: string
+    title: string
+    seo: { title: string; description: string }
+    sections: SiteSection[]
+  }>
+}
+
+type PlanInput = {
+  sitePlan: { pages: Array<{ path: string }> }
+}
+
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+}
+function text(value: unknown, max = 900): string | null {
+  if (typeof value !== 'string') return null
+  const result = value.trim()
+  return result.length > 0 && result.length <= max ? result : null
+}
+function list(value: unknown, max = 12): unknown[] | null {
+  return Array.isArray(value) && value.length > 0 && value.length <= max ? value : null
+}
+function path(value: unknown): string | null {
+  return typeof value === 'string' && /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(value) ? value : null
+}
+function href(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 500) return null
+  const result = value.trim()
+  if (/^\/(?!\/)[a-z0-9-]*(?:\/[a-z0-9-]*)*(?:#[a-z0-9-]+)?$/i.test(result)) return result
+  if (/^#[a-z][a-z0-9-]*$/i.test(result)) return result
+  if (/^(?:https:\/\/|mailto:|tel:|whatsapp:\/\/)[^\s<>]+$/i.test(result)) return result
+  return null
+}
+function action(value: unknown): SiteAction | null {
+  const item = object(value)
+  const label = text(item.label, 80)
+  const destination = href(item.href)
+  return label && destination ? { label, href: destination } : null
+}
+
+export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument | null {
+  const root = object(input)
+  const siteName = text(root.siteName, 120)
+  const rawPages = list(root.pages, 5)
+  if (!siteName || !rawPages || rawPages.length < 3) return null
+  const pages: SiteDocument['pages'] = []
+
+  for (const rawPage of rawPages) {
+    const page = object(rawPage)
+    const id = text(page.id, 60)
+    const pagePath = path(page.path)
+    const title = text(page.title, 120)
+    const seo = object(page.seo)
+    const seoTitle = text(seo.title, 160)
+    const seoDescription = text(seo.description, 320)
+    const rawSections = list(page.sections, 12)
+    if (!id || !/^[a-z0-9-]+$/.test(id) || !pagePath || !title || !seoTitle || !seoDescription || !rawSections || rawSections.length < 3) return null
+
+    const sections: SiteSection[] = []
+    const sectionIds = new Set<string>()
+    for (const rawSection of rawSections) {
+      const section = object(rawSection)
+      const sectionId = text(section.id, 60)
+      const type = section.type
+      if (!sectionId || !/^[a-z0-9-]+$/.test(sectionId) || sectionIds.has(sectionId)) return null
+      sectionIds.add(sectionId)
+
+      if (type === 'hero') {
+        const variant = section.variant
+        const heading = text(section.heading, 180)
+        const body = text(section.body, 900)
+        const primaryAction = section.primaryAction == null ? undefined : action(section.primaryAction)
+        const secondaryAction = section.secondaryAction == null ? undefined : action(section.secondaryAction)
+        const image = section.image == null ? undefined : object(section.image)
+        const imageUrl = image ? text(image.url, 500) : null
+        const imageAlt = image ? text(image.alt, 180) : null
+        if (!['split', 'editorial', 'centered', 'full-bleed'].includes(String(variant)) || !heading || !body ||
+          (section.primaryAction != null && !primaryAction) || (section.secondaryAction != null && !secondaryAction) ||
+          (image && (!imageUrl || !/^https:\/\//i.test(imageUrl) || !imageAlt))) return null
+        sections.push({ id: sectionId, type, variant: variant as 'split' | 'editorial' | 'centered' | 'full-bleed', ...(text(section.eyebrow, 100) ? { eyebrow: text(section.eyebrow, 100)! } : {}), heading, body, ...(primaryAction ? { primaryAction } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(image ? { image: { url: imageUrl!, alt: imageAlt! } } : {}) })
+      } else if (type === 'text') {
+        const variant = section.variant
+        const heading = text(section.heading, 180)
+        const body = text(section.body, 1800)
+        if (!['narrow', 'wide', 'split'].includes(String(variant)) || !heading || !body) return null
+        sections.push({ id: sectionId, type, variant: variant as 'narrow' | 'wide' | 'split', heading, body })
+      } else if (type === 'cards' || type === 'list') {
+        const heading = text(section.heading, 180)
+        const intro = section.intro == null ? undefined : text(section.intro, 500)
+        const rawItems = list(section.items, 8)
+        if (!heading || !rawItems || (section.intro != null && !intro)) return null
+        const items = rawItems.map(value => {
+          const item = object(value)
+          const itemTitle = text(item.title, 120)
+          const description = text(item.description, 500)
+          return itemTitle && description ? { title: itemTitle, description } : null
+        })
+        if (items.some(item => !item)) return null
+        if (type === 'cards') {
+          if (!['services', 'features', 'editorial'].includes(String(section.variant))) return null
+          sections.push({ id: sectionId, type, variant: section.variant as 'services' | 'features' | 'editorial', heading, ...(intro ? { intro } : {}), items: items as Array<{ title: string; description: string }> })
+        } else {
+          if (!['steps', 'menu', 'plain'].includes(String(section.variant))) return null
+          sections.push({ id: sectionId, type, variant: section.variant as 'steps' | 'menu' | 'plain', heading, ...(intro ? { intro } : {}), items: items as Array<{ title: string; description: string }> })
+        }
+      } else if (type === 'gallery') {
+        const heading = text(section.heading, 180)
+        const rawItems = list(section.items, 8)
+        if (!heading || !rawItems) return null
+        const items = rawItems.map(value => {
+          const item = object(value)
+          const title = text(item.title, 120)
+          const imageUrl = text(item.imageUrl, 500)
+          const alt = text(item.alt, 180)
+          const description = item.description == null ? undefined : text(item.description, 300)
+          if (!title || !imageUrl || !/^https:\/\//i.test(imageUrl) || !alt || (item.description != null && !description)) return null
+          return { title, imageUrl, alt, ...(description ? { description } : {}) }
+        })
+        if (items.some(item => !item)) return null
+        sections.push({ id: sectionId, type, heading, items: items as Array<{ title: string; imageUrl: string; alt: string; description?: string }> })
+      } else if (type === 'faq') {
+        const heading = text(section.heading, 180)
+        const rawItems = list(section.items, 10)
+        if (!heading || !rawItems) return null
+        const items = rawItems.map(value => {
+          const item = object(value)
+          const question = text(item.question, 220)
+          const answer = text(item.answer, 700)
+          return question && answer ? { question, answer } : null
+        })
+        if (items.some(item => !item)) return null
+        sections.push({ id: sectionId, type, heading, items: items as Array<{ question: string; answer: string }> })
+      } else if (type === 'cta') {
+        const heading = text(section.heading, 180)
+        const body = text(section.body, 700)
+        const callToAction = action(section.action)
+        if (!heading || !body || !callToAction) return null
+        sections.push({ id: sectionId, type, heading, body, action: callToAction })
+      } else if (type === 'contact') {
+        const heading = text(section.heading, 180)
+        const body = text(section.body, 700)
+        const email = section.email == null ? undefined : text(section.email, 180)
+        const phone = section.phone == null ? undefined : text(section.phone, 80)
+        const address = section.address == null ? undefined : text(section.address, 240)
+        if (!heading || !body || (section.email != null && !email) || (section.phone != null && !phone) || (section.address != null && !address)) return null
+        sections.push({ id: sectionId, type, heading, body, ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(address ? { address } : {}) })
+      } else {
+        return null
+      }
+    }
+    pages.push({ id, path: pagePath, title, seo: { title: seoTitle, description: seoDescription }, sections })
+  }
+
+  const paths = pages.map(page => page.path)
+  if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length) return null
+  const plannedPaths = new Set(plan.sitePlan.pages.map(page => page.path))
+  if (pages.some(page => !plannedPaths.has(page.path))) return null
+
+  const navigation = pages.map(page => ({ label: page.title, path: page.path }))
+  return { schemaVersion: 1, siteName, navigation, pages }
+}
