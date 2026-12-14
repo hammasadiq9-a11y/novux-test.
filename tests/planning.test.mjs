@@ -67,3 +67,18 @@ test('rejects design palettes with insufficient text contrast', () => {
   lowContrast.palette.muted = '#666666'
   assert.equal(parseCreativePlan(lowContrast, blueprint, brief), null)
 })
+
+test('keeps all user-requested pages when the sitemap fits within the page limit', () => {
+  const withRequests = {
+    ...brief,
+    creativeBrief: {
+      confirmedFacts: ['Saffron Table'],
+      unknowns: [],
+      structure: { requiredPages: ['Home', 'Menu', 'Visit'] },
+    },
+  }
+  assert.ok(parseCreativePlan(validPlan, blueprint, withRequests))
+  const omittedPage = structuredClone(validPlan)
+  omittedPage.pageDirections[2].path = '/about'
+  assert.equal(parseCreativePlan(omittedPage, blueprint, withRequests), null)
+})
