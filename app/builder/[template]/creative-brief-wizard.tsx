@@ -17,7 +17,7 @@ const featureOptions = ['Contact enquiries', 'Appointment booking', 'Reservation
 
 const createInitialBrief = (template: string, name: string, location: string): CreativeBrief => ({
   schemaVersion: 1,
-  business: { name, industry: template === 'other' ? '' : template, location, description: '', stage: 'unsure' },
+  business: { name, industry: template === 'other' ? '' : template, location, description: '', industryDetails: '', stage: 'unsure' },
   offer: { productsServices: '', differentiators: '', pricePosition: '' },
   audience: { primary: '', secondary: '', market: '' },
   strategy: { primaryGoal: '', secondaryGoals: [], desiredAction: '' },
@@ -53,6 +53,19 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
     if (/portfolio|photography|design/.test(industry)) return 'Describe your discipline, services, skills and the work you want to showcase.'
     if (/hotel|hospitality|travel/.test(industry)) return 'Describe your rooms, facilities, experiences or hospitality services.'
     return 'Describe the products or services you provide. Include useful details, not marketing slogans.'
+  }, [industry])
+
+  const industryDetailPrompt = useMemo(() => {
+    if (/restaurant|cafe|food|bakery/.test(industry)) return { label: 'Menu and dining details', placeholder: 'Cuisine, menu categories, signature dishes, dietary options, dining style…' }
+    if (/law|legal/.test(industry)) return { label: 'Practice areas and legal services', placeholder: 'Commercial law, employment, property, dispute resolution, advisory work…' }
+    if (/ecommerce|shop|retail|fashion/.test(industry)) return { label: 'Product categories and fulfilment', placeholder: 'Product ranges, sizes, delivery areas, returns policy, payment options…' }
+    if (/saas|software|tech|startup/.test(industry)) return { label: 'Product capabilities', placeholder: 'Main workflows, user roles, integrations, onboarding, platform capabilities…' }
+    if (/portfolio|photography|design/.test(industry)) return { label: 'Specialties and selected work', placeholder: 'Creative disciplines, project types, industries served, notable work you can share…' }
+    if (/hotel|hospitality|travel/.test(industry)) return { label: 'Rooms, facilities and experiences', placeholder: 'Room types, amenities, dining, activities, accessibility and guest services…' }
+    if (/health|clinic|pharmacy/.test(industry)) return { label: 'Services and departments', placeholder: 'Services offered, departments, appointment types and practical visitor information…' }
+    if (/education|school|academy/.test(industry)) return { label: 'Courses and programmes', placeholder: 'Subjects, age groups, qualifications, learning formats and enrolment information…' }
+    if (/construction|realestate|property/.test(industry)) return { label: 'Project types and service areas', placeholder: 'Project categories, property types, locations served and delivery capabilities…' }
+    return { label: 'Industry-specific details', placeholder: 'Important details that make this business or service different…' }
   }, [industry])
 
   const update = <K extends keyof CreativeBrief,>(key: K, value: CreativeBrief[K]) => setBrief(current => ({ ...current, [key]: value }))
@@ -129,6 +142,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                   <p style={helpStyle}>Choose the closest category. Novux will adapt its discovery questions and site structure to it.</p>
                 </div>
                 {field('Business description', brief.business.description, v => updateGroup('business', { description: v }), 'What does the business do? Who does it help? What should a new visitor understand?', 'This is the most useful field if you are unsure about the website direction.', true)}
+                {field(industryDetailPrompt.label, brief.business.industryDetails, v => updateGroup('business', { industryDetails: v }), industryDetailPrompt.placeholder, 'This question changes with the selected business category.', true)}
                 <div className="novux-brief-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   {field('Location (optional)', brief.business.location, v => updateGroup('business', { location: v }), 'City, region or online')}
                   <div>
@@ -205,7 +219,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
             {step === 4 && <>
               {sectionTitle('05 · Creative brief approval', 'Review the direction before Novux builds.', 'This is the brief Novux will use. Go back to adjust anything. Unknown details remain unknown; they will not be invented.')}
               <div style={{ border: '1px solid #2b303a', borderRadius: 16, padding: 20, background: '#111318', display: 'grid', gap: 18 }}>
-                <div><p style={labelStyle}>Business</p><p>{brief.business.name}</p><p style={helpStyle}>{brief.business.industry || 'Industry not specified'} · {brief.business.location || 'Location not specified'}</p><p style={{ color: '#aeb5c1', fontSize: 13, lineHeight: 1.6 }}>{brief.business.description || 'No business description supplied.'}</p></div>
+                <div><p style={labelStyle}>Business</p><p>{brief.business.name}</p><p style={helpStyle}>{brief.business.industry || 'Industry not specified'} · {brief.business.location || 'Location not specified'}</p><p style={{ color: '#aeb5c1', fontSize: 13, lineHeight: 1.6 }}>{brief.business.description || 'No business description supplied.'}</p><p style={helpStyle}>{brief.business.industryDetails || 'No industry-specific details supplied.'}</p></div>
                 <div><p style={labelStyle}>Offer & audience</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.offer.productsServices || 'Offer not specified'} </p><p style={helpStyle}>Audience: {brief.audience.primary || 'Novux will infer a general audience from the offer.'}</p></div>
                 <div><p style={labelStyle}>Strategy & pages</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.strategy.primaryGoal || 'Novux will recommend a primary objective.'}</p><p style={helpStyle}>{brief.structure.requiredPages.length ? brief.structure.requiredPages.join(' · ') : 'Novux will recommend the sitemap.'}</p></div>
                 <div><p style={labelStyle}>Visual direction</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.visual.direction || 'Novux will propose a direction.'}</p><p style={helpStyle}>{brief.visual.preferredColors || 'No preferred colours supplied.'}</p></div>
