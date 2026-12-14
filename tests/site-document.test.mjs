@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseSiteDocument } from '../lib/generation/site-document.ts'
+import { applySiteDocumentPatches, parseSiteDocument } from '../lib/generation/site-document.ts'
 import { renderSiteDocument } from '../lib/generation/renderer.ts'
 import { auditGeneratedHtml, auditGeneratedWebsite } from '../lib/generation/engine.ts'
 
@@ -101,4 +101,34 @@ test('deterministic renderer output passes the existing structural and multi-pag
   }
   const websiteAudit = auditGeneratedWebsite(rendered.pages)
   assert.equal(websiteAudit.score, 100, websiteAudit.warnings.join(' | '))
+})
+
+test('applies bounded section patches without changing unrelated pages', () => {
+  const document = parseSiteDocument(source, plan)
+  assert.ok(document)
+  const replacement = {
+    id: 'approach',
+    type: 'text',
+    variant: 'narrow',
+    heading: 'A considered approach',
+    body: 'The restaurant brings together a thoughtful menu and a welcoming dining room. This section explains the ingredients, preparation and hospitality choices that shape the experience. It gives visitors useful context without inventing awards, opening hours, customer reviews or other business claims. The owner can replace this copy with verified details as the brand story develops.',
+  }
+  const repaired = applySiteDocumentPatches(document, [
+    { pagePath: '/', sectionId: 'approach', replacement },
+  ], plan)
+  assert.ok(repaired)
+  assert.equal(repaired.pages[0].sections[1].heading, 'A considered approach')
+  assert.equal(repaired.pages[1].sections[0].heading, 'The menu')
+  assert.equal(repaired.pages[2].sections[0].heading, 'Visit us')
+})
+
+test('rejects patches that target missing sections or change component types', () => {
+  const document = parseSiteDocument(source, plan)
+  assert.ok(document)
+  assert.equal(applySiteDocumentPatches(document, [
+    { pagePath: '/', sectionId: 'not-a-section', replacement: { id: 'not-a-section', type: 'text', variant: 'narrow', heading: 'x', body: 'y' } },
+  ], plan), null)
+  assert.equal(applySiteDocumentPatches(document, [
+    { pagePath: '/', sectionId: 'approach', replacement: { id: 'approach', type: 'hero', variant: 'centered', heading: 'x', body: 'y' } },
+  ], plan), null)
 })
