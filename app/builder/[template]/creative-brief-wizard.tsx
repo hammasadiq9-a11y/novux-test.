@@ -12,7 +12,7 @@ type Props = {
   onGenerate: (brief: CreativeBrief) => void
 }
 
-const pageOptions = ['Home', 'About', 'Services', 'Products', 'Menu', 'Portfolio', 'Case studies', 'Pricing', 'FAQ', 'Contact', 'Bookings', 'Locations', 'Team', 'Delivery & returns']
+const pageOptions = ['Home', 'About', 'Services', 'Practice areas', 'Products', 'Menu', 'Portfolio', 'Case studies', 'Pricing', 'FAQ', 'Contact', 'Bookings', 'Rooms & stays', 'Courses', 'Programmes', 'Admissions', 'Properties', 'Locations', 'Team', 'Delivery & returns']
 const featureOptions = ['Contact enquiries', 'Appointment booking', 'Reservations', 'Product catalogue', 'Shopping cart', 'Customer account', 'Newsletter signup', 'WhatsApp contact', 'Location map', 'Search and filtering']
 
 const createInitialBrief = (template: string, name: string, location: string): CreativeBrief => ({
