@@ -5,6 +5,7 @@ export type CreativeBrief = {
     industry: string
     location: string
     description: string
+    industryDetails: string
     stage: 'idea' | 'new' | 'established' | 'rebrand' | 'unsure'
   }
   offer: {
@@ -116,6 +117,7 @@ export function normalizeCreativeBrief(input: unknown): NormalizedCreativeBrief 
       industry: text(isStructured ? business.industry : root.template ?? legacy.template, LIMITS.industry),
       location: text(isStructured ? business.location : root.city ?? legacy.city, LIMITS.location),
       description: text(isStructured ? business.description : root.businessDescription ?? root.offering ?? legacy.offering, LIMITS.description),
+      industryDetails: text(business.industryDetails, LIMITS.description),
       stage,
     },
     offer: {
@@ -162,6 +164,7 @@ export function normalizeCreativeBrief(input: unknown): NormalizedCreativeBrief 
     brief.business.industry,
     brief.business.location,
     brief.business.description,
+    brief.business.industryDetails,
     brief.offer.productsServices,
     brief.offer.differentiators,
     brief.audience.primary,
@@ -189,7 +192,7 @@ export function normalizeCreativeBrief(input: unknown): NormalizedCreativeBrief 
 export function toGenerationBriefFields(brief: NormalizedCreativeBrief) {
   return {
     businessName: brief.business.name,
-    offering: brief.offer.productsServices || brief.business.description,
+    offering: [brief.offer.productsServices, brief.business.industryDetails].filter(Boolean).join('\n') || brief.business.description,
     targetCustomer: brief.audience.primary,
     goal: brief.strategy.primaryGoal,
     brandFeel: brief.visual.direction,
