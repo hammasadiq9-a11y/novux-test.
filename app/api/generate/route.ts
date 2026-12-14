@@ -20,7 +20,7 @@ import {
 } from '@/lib/generation/engine'
 import { normalizeCreativeBrief, toGenerationBriefFields } from '@/lib/generation/creative-brief'
 import { parseCreativePlan, type CreativePlan } from '@/lib/generation/planning'
-import { parseSiteDocument, type SiteDocument, type SiteSection } from '@/lib/generation/site-document'
+import { applySiteDocumentPatches, parseSiteDocument, type SiteDocument } from '@/lib/generation/site-document'
 import { renderSiteDocument } from '@/lib/generation/renderer'
 
 const MAX_BODY_BYTES = 24_000
@@ -31,38 +31,6 @@ const ALLOWED_TEMPLATES = new Set([
   'professional-services', 'healthcare', 'education', 'hospitality', 'construction',
   'community', 'local-business',
 ])
-
-function applySiteDocumentPatches(
-  document: SiteDocument,
-  rawPatches: unknown,
-  plan: CreativePlan,
-): SiteDocument | null {
-  if (!Array.isArray(rawPatches) || rawPatches.length < 1 || rawPatches.length > 8) return null
-  const candidate: SiteDocument = {
-    ...document,
-    pages: document.pages.map(page => ({ ...page, sections: [...page.sections] })),
-  }
-  const seen = new Set<string>()
-
-  for (const rawPatch of rawPatches) {
-    if (!rawPatch || typeof rawPatch !== 'object' || Array.isArray(rawPatch)) return null
-    const patch = rawPatch as Record<string, unknown>
-    const pagePath = typeof patch.pagePath === 'string' ? patch.pagePath : ''
-    const sectionId = typeof patch.sectionId === 'string' ? patch.sectionId : ''
-    if (!pagePath || !sectionId || seen.has(pagePath + ':' + sectionId)) return null
-    seen.add(pagePath + ':' + sectionId)
-
-    const page = candidate.pages.find(item => item.path === pagePath)
-    if (!page) return null
-    const sectionIndex = page.sections.findIndex(item => item.id === sectionId)
-    if (sectionIndex < 0 || !patch.replacement || typeof patch.replacement !== 'object' || Array.isArray(patch.replacement)) return null
-    const replacement = patch.replacement as Record<string, unknown>
-    if (replacement.id !== sectionId || replacement.type !== page.sections[sectionIndex].type) return null
-    page.sections[sectionIndex] = replacement as unknown as SiteSection
-  }
-
-  return parseSiteDocument(candidate, plan)
-}
 
 async function repairSiteDocument(
   apiKey: string,
