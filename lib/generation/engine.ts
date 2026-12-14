@@ -150,7 +150,7 @@ function classifyIndustry(template = '', offering = ''): Industry {
   if (/hotel|resort|lodge|guest house|hospitality|travel/.test(value)) return 'hospitality'
   if (/clinic|medical|health|dental|therapy|wellness|pharmacy/.test(value)) return 'healthcare'
   if (/school|education|course|academy|training|university|tutor/.test(value)) return 'education'
-  if (/real estate|property|realtor|estate agent/.test(value)) return 'real-estate'
+  if (/real estate|realestate|property|realtor|estate agent/.test(value)) return 'real-estate'
   if (/ngo|nonprofit|non-profit|charity|community|foundation/.test(value)) return 'community'
   if (/law|legal|account|accounting|consult|finance|architect|engineering|insurance/.test(value)) return 'professional-services'
   if (/service|repair|mechanic|salon|plumb|clean|construction|electrician/.test(value)) return 'local-business'
