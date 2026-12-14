@@ -336,7 +336,7 @@ LINKS
 
 OUTPUT CONTRACT
 Return ONLY valid JSON in exactly this shape:
-{"siteName":"Business name","pages":[{"id":"home","path":"/","title":"Home","seo":{"title":"...","description":"..."},"sections":[{"id":"hero","type":"hero","variant":"split","heading":"...","body":"..."}]}]}
+{"siteName":"Business name","logo":{"url":"exact supplied logo URL","alt":"Business name logo"},"pages":[{"id":"home","path":"/","title":"Home","seo":{"title":"...","description":"..."},"sections":[{"id":"hero","type":"hero","variant":"split","heading":"...","body":"..."}]}]}
 Do not include navigation; the application derives it from the validated page list. Do not return HTML or code. Ensure the JSON is complete and concise.`
 }
 
