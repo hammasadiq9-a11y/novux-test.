@@ -166,3 +166,28 @@ V2 is not considered ready merely because it builds. It must:
 - Preserve existing project storage and preview compatibility.
 - Report provider failures and unavailable QA honestly.
 - Pass unit tests, lint, type checking, production build, and browser benchmark tests.
+
+
+## Implementation status — 14 December 2026
+
+The following foundations are now implemented on `feature/novux-generation-engine-v2`:
+
+- The fixed builder questionnaire has been replaced by a five-stage Creative Brief Experience with industry-specific discovery, optional details, asset/reference links, sitemap selection and final brief review.
+- A versioned CreativeBrief contract normalizes new and legacy request payloads, bounds user input, and records confirmed facts separately from unknowns.
+- The design-planning response is validated into a typed SitePlan and DesignSystem, including page purposes, visual tokens, image direction and accessibility contrast checks.
+- The generation API now requests a structured SiteDocument rather than complete HTML pages.
+- SiteDocument validation checks page routes, section types, page depth, unique identifiers, internal CTA destinations, safe image URLs and content length.
+- A deterministic renderer produces semantic, responsive HTML from the validated document and design system. The existing `html` and `pages` API response shape remains intact.
+- Quality repair now works through bounded section patches, followed by validation, deterministic re-rendering and a second quality audit. Unaffected pages and sections are preserved.
+- The structured document and creative plan are included in the existing project state JSON, avoiding a database migration and preserving the current save/preview contract.
+- CI passed unit tests, lint, TypeScript checking and the production build on commit `f71b1eb565dfd7ade25f6f3e60849828b83a9aae`. Subsequent commits refine the repair path and are being revalidated.
+
+Still outstanding before V2 can be considered release-ready:
+
+- Playwright browser QA in an isolated runner, including desktop/mobile screenshots and interaction checks.
+- Screenshot-backed visual critique and evidence-based visual scoring.
+- A full benchmark run comparing V1 and V2 outputs for all six industry briefs.
+- Hands-on testing of generation with the actual configured Gemini key and free-tier quota behaviour.
+- Verification of the complete save, edit, preview and deployment workflow against generated V2 projects.
+
+The V2 branch is development-only. No production deployment or merge has been performed.
