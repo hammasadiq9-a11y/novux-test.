@@ -773,6 +773,7 @@ export default function BuilderPage() {
     template={template}
     initialBusinessName={searchParams.get('business_name') ?? ''}
     initialLocation={searchParams.get('city') ?? ''}
+    savedBrief={creativeBrief}
     error={isError ? (errorMessage || 'Website generation failed. Please try again.') : undefined}
     onGenerate={handleGenerate}
   />
