@@ -82,3 +82,9 @@ test('keeps all user-requested pages when the sitemap fits within the page limit
   omittedPage.pageDirections[2].path = '/about'
   assert.equal(parseCreativePlan(omittedPage, blueprint, withRequests), null)
 })
+
+test('rejects accent colours that cannot support readable primary actions', () => {
+  const lowContrastAccent = structuredClone(validPlan)
+  lowContrastAccent.palette.accent = '#222222'
+  assert.equal(parseCreativePlan(lowContrastAccent, blueprint, brief), null)
+})
