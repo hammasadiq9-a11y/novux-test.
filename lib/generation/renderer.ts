@@ -85,7 +85,7 @@ export function renderSiteDocument(document: SiteDocument, plan: CreativePlan): 
     const footerLinks = document.navigation.map(item => `<a href="${escapeHtml(item.path)}">${escapeHtml(item.label)}</a>`).join('')
     const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(page.seo.title)}</title><meta name="description" content="${escapeHtml(page.seo.description)}"><meta property="og:title" content="${escapeHtml(page.seo.title)}"><meta property="og:description" content="${escapeHtml(page.seo.description)}">${styles}</head>
-<body><header class="site-header"><a class="brand" href="/">${escapeHtml(document.siteName)}</a><nav class="site-nav" aria-label="Main navigation">${navigation}</nav></header>
+<body><header class="site-header"><a class="brand" href="/">${brand}</a><nav class="site-nav" aria-label="Main navigation">${navigation}</nav></header>
 <main>${sections}</main><footer class="site-footer"><span>© ${new Date().getFullYear()} ${escapeHtml(document.siteName)}</span><nav aria-label="Footer navigation">${footerLinks}</nav></footer></body></html>`
     return { id: page.id, path: page.path, title: page.title, html, seo: page.seo }
   })
