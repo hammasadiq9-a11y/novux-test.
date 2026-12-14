@@ -184,9 +184,9 @@ The following foundations are now implemented on `feature/novux-generation-engin
 
 Still outstanding before V2 can be considered release-ready:
 
-- Playwright browser QA in an isolated runner, including desktop/mobile screenshots and interaction checks.
-- Screenshot-backed visual critique and evidence-based visual scoring.
-- A full benchmark run comparing V1 and V2 outputs for all six industry briefs.
+- A Playwright runner now runs in CI against a three-page structured-site fixture at desktop and mobile sizes. It checks route availability, console and network errors, horizontal overflow, navigation and FAQ interaction, and uploads screenshot evidence. It currently validates the deterministic renderer fixture; it is not yet invoked on every live Gemini generation.
+- Screenshot-backed AI visual critique and evidence-based visual scoring.
+- A full model-generation benchmark comparing V1 and V2 outputs for the six briefs now stored in `benchmarks/industry-briefs.json`.
 - Hands-on testing of generation with the actual configured Gemini key and free-tier quota behaviour.
 - Verification of the complete save, edit, preview and deployment workflow against generated V2 projects.
 
