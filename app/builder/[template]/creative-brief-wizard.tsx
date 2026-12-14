@@ -12,7 +12,7 @@ type Props = {
   onGenerate: (brief: CreativeBrief) => void
 }
 
-const pageOptions = ['Home', 'About', 'Services', 'Products', 'Menu', 'Portfolio', 'Case studies', 'Pricing', 'FAQ', 'Contact']
+const pageOptions = ['Home', 'About', 'Services', 'Products', 'Menu', 'Portfolio', 'Case studies', 'Pricing', 'FAQ', 'Contact', 'Bookings', 'Locations', 'Team', 'Delivery & returns']
 const featureOptions = ['Contact enquiries', 'Appointment booking', 'Reservations', 'Product catalogue', 'Shopping cart', 'Customer account', 'Newsletter signup', 'WhatsApp contact', 'Location map', 'Search and filtering']
 
 const createInitialBrief = (template: string, name: string, location: string): CreativeBrief => ({
@@ -21,7 +21,7 @@ const createInitialBrief = (template: string, name: string, location: string): C
   offer: { productsServices: '', differentiators: '', pricePosition: '' },
   audience: { primary: '', secondary: '', market: '' },
   strategy: { primaryGoal: '', secondaryGoals: [], desiredAction: '' },
-  structure: { siteType: template || 'business', requiredPages: ['Home', 'About', 'Services', 'Contact'], additionalContent: '' },
+  structure: { siteType: template || 'business', requiredPages: /restaurant|cafe|food|bakery/.test(template) ? ['Home', 'Menu', 'About', 'Contact'] : /law|professional/.test(template) ? ['Home', 'Practice areas', 'About', 'Contact'] : /ecommerce|shop/.test(template) ? ['Home', 'Products', 'About', 'Contact', 'Delivery & returns'] : ['Home', 'About', 'Services', 'Contact'], additionalContent: '' },
   visual: { direction: '', preferredColors: '', avoid: '', references: [] },
   functionality: { requested: [], notes: '' },
   assets: { logoUrl: '', imageUrls: [], existingWebsite: '', contentNotes: '' },
@@ -194,7 +194,10 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                   </div>
                   {brief.visual.references.map(url => <p key={url} style={{ color: '#aeb5c1', fontSize: 12, marginTop: 8 }}>{url}</p>)}
                 </div>
-                {field('Existing website or asset links (optional)', brief.assets.existingWebsite, v => updateGroup('assets', { existingWebsite: v }), 'Current website, logo or shared brand folder')}
+                {field('Existing website (optional)', brief.assets.existingWebsite, v => updateGroup('assets', { existingWebsite: v }), 'Link to the current website, if one exists')}
+                {field('Logo URL (optional)', brief.assets.logoUrl, v => updateGroup('assets', { logoUrl: v }), 'A direct link to your logo file')}
+                {field('Image URLs (optional)', brief.assets.imageUrls.join(', '), v => updateGroup('assets', { imageUrls: v.split(',').map(item => item.trim()).filter(Boolean).slice(0, 12) }), 'Paste direct image links separated by commas')}
+                {field('Asset and content notes (optional)', brief.assets.contentNotes, v => updateGroup('assets', { contentNotes: v }), 'What photos, documents or brand materials are available?', undefined, true)}
                 {field('Additional notes (optional)', brief.notes, v => update('notes', v), 'Anything else Novux should know?', undefined, true)}
               </div>
             </>}
