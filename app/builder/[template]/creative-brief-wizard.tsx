@@ -206,6 +206,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                     <button type="button" onClick={addReference} style={{ border: 0, borderRadius: 10, padding: '0 16px', background: '#c7f36b', color: '#111', fontWeight: 750 }}>Add</button>
                   </div>
                   {brief.visual.references.map(url => <p key={url} style={{ color: '#aeb5c1', fontSize: 12, marginTop: 8 }}>{url}</p>)}
+                  <p style={helpStyle}>Links are recorded as context. Novux does not automatically import their content or copy their design.</p>
                 </div>
                 {field('Existing website (optional)', brief.assets.existingWebsite, v => updateGroup('assets', { existingWebsite: v }), 'Link to the current website, if one exists')}
                 {field('Logo URL (optional)', brief.assets.logoUrl, v => updateGroup('assets', { logoUrl: v }), 'A direct link to your logo file')}
