@@ -223,6 +223,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                 <div><p style={labelStyle}>Strategy & pages</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.strategy.primaryGoal || 'Novux will recommend a primary objective.'}</p><p style={helpStyle}>{brief.structure.requiredPages.length ? brief.structure.requiredPages.join(' · ') : 'Novux will recommend the sitemap.'}</p></div>
                 <div><p style={labelStyle}>Visual direction</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.visual.direction || 'Novux will propose a direction.'}</p><p style={helpStyle}>{brief.visual.preferredColors || 'No preferred colours supplied.'}</p></div>
                 <div><p style={labelStyle}>Requested functionality</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.functionality.requested.join(' · ') || 'No special functionality requested.'}</p></div>
+                <div><p style={labelStyle}>Brand assets</p><p style={{ color: '#d8dce3', fontSize: 13 }}>Logo: {brief.assets.logoUrl ? 'Provided' : 'Not provided'} · Images: {brief.assets.imageUrls.length} supplied · References: {brief.visual.references.length}</p><p style={helpStyle}>If no genuine images are supplied, Novux will use a text-led design rather than inventing image URLs.</p></div>
               </div>
               {error && <p role="alert" style={{ color: '#ff8585', fontSize: 13, marginTop: 16 }}>{error}</p>}
             </>}
