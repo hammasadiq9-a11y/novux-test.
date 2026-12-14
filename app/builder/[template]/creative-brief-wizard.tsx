@@ -165,7 +165,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                 <div>
                   <label style={labelStyle}>Pages you want included</label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9 }}>
-                    {pageOptions.map(page => choice(page, brief.structure.requiredPages.includes(page), () => updateGroup('structure', { requiredPages: brief.structure.requiredPages.includes(page) ? brief.structure.requiredPages.filter(value => value !== page) : [...brief.structure.requiredPages, page] }))}
+                    {pageOptions.map(page => choice(page, brief.structure.requiredPages.includes(page), () => updateGroup('structure', { requiredPages: brief.structure.requiredPages.includes(page) ? brief.structure.requiredPages.filter(value => value !== page) : [...brief.structure.requiredPages, page] })))}
                   </div>
                   <p style={helpStyle}>Select the pages you know you need. Novux may recommend additional pages when they are important to the visitor journey.</p>
                 </div>
@@ -182,7 +182,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
                 <div>
                   <label style={labelStyle}>Useful website features</label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9 }}>
-                    {featureOptions.map(feature => choice(feature, brief.functionality.requested.includes(feature), () => updateGroup('functionality', { requested: brief.functionality.requested.includes(feature) ? brief.functionality.requested.filter(v => v !== feature) : [...brief.functionality.requested, feature] }))}
+                    {featureOptions.map(feature => choice(feature, brief.functionality.requested.includes(feature), () => updateGroup('functionality', { requested: brief.functionality.requested.includes(feature) ? brief.functionality.requested.filter(v => v !== feature) : [...brief.functionality.requested, feature] })))}
                   </div>
                   <p style={helpStyle}>Requested features are not automatically live integrations. Novux will identify what works now and what needs setup.</p>
                 </div>
