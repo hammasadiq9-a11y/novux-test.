@@ -29,7 +29,7 @@ function renderSection(section: SiteSection): string {
     const image = section.image
       ? `<div class="hero__media"><img src="${escapeHtml(section.image.url)}" alt="${escapeHtml(section.image.alt)}" loading="eager"></div>`
       : ''
-    const variant = section.image ? section.variant : 'editorial'
+    const variant = section.variant
     const textOnly = section.image ? '' : ' hero--text-only'
     return `<section id="${id}" data-section="${id}" class="hero hero--${variant}${textOnly}">
       <div class="hero__copy">${section.eyebrow ? `<p class="eyebrow">${escapeHtml(section.eyebrow)}</p>` : ''}
