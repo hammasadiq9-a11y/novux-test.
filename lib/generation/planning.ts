@@ -13,6 +13,7 @@ export type CreativePlan = {
     pages: PlannedPage[]
     confirmedFacts: string[]
     unknowns: string[]
+    assets: { logoUrl: string; imageUrls: string[] }
   }
   designSystem: {
     concept: string
@@ -61,6 +62,7 @@ type BriefInput = {
     confirmedFacts?: string[]
     unknowns?: string[]
     structure?: { requiredPages?: string[] }
+    assets?: { logoUrl?: string; imageUrls?: string[] }
   }
 }
 
@@ -189,6 +191,10 @@ export function parseCreativePlan(
         brief.city ?? '',
       ].filter(Boolean),
       unknowns: brief.creativeBrief?.unknowns ?? [],
+      assets: {
+        logoUrl: brief.creativeBrief?.assets?.logoUrl ?? '',
+        imageUrls: brief.creativeBrief?.assets?.imageUrls ?? [],
+      },
     },
     designSystem: {
       concept,
