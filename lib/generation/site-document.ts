@@ -179,7 +179,6 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
         return null
       }
     }
-    console.log('site document page check', pagePath, sections.length, pageWordCount(sections), sections[0]?.type)
     if (sections[0]?.type !== 'hero' || sections.filter(section => section.type === 'hero').length !== 1 || pageWordCount(sections) < 90) return null
     pages.push({ id, path: pagePath, title, seo: { title: seoTitle, description: seoDescription }, sections })
   }
@@ -187,7 +186,6 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
   const paths = pages.map(page => page.path)
   if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length || new Set(pages.map(page => page.title.toLowerCase())).size !== pages.length) return null
   const plannedPaths = new Set(plan.sitePlan.pages.map(page => page.path))
-  console.log('site document route check', paths, [...plannedPaths])
   if (pages.length !== plannedPaths.size || paths.some(pagePath => !plannedPaths.has(pagePath))) return null
 
   for (const page of pages) {
