@@ -174,7 +174,8 @@ export function parseCreativePlan(
     contrastRatio(textColor, background) < 4.5 ||
     contrastRatio(textColor, surface) < 4.5 ||
     contrastRatio(muted, background) < 4.5 ||
-    contrastRatio(muted, surface) < 4.5
+    contrastRatio(muted, surface) < 4.5 ||
+    contrastRatio(background, accent) < 4.5
   ) return null
 
   return {
