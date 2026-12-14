@@ -301,7 +301,7 @@ Requested functionality: ${blueprint.requestedFunctionality.join(', ') || 'No sp
 Reference directions: ${blueprint.referenceDirections.join(', ') || 'None supplied'}
 
 INFORMATION ARCHITECTURE
-Create 3 to 5 complete, distinct pages. The home page is /. Choose the remaining pages based on the actual business and buyer journey. Every page must have a clear purpose and substantial page-specific content. Each page needs at least three meaningful content sections and roughly 100 words of useful page-specific copy, excluding shared navigation and footer. Do not create near-duplicate pages or pad the site with filler.
+Create 3 to 5 complete, distinct pages. The home page is /. Include every user-requested page when the list fits within the 5-page limit; when it exceeds the limit, prioritize pages by the stated business goal and explain the omitted pages in owner-facing notes. If no pages were requested, derive the sitemap from the business and buyer journey. Every page must have a clear purpose and substantial page-specific content. Each page needs at least three meaningful content sections and roughly 100 words of useful page-specific copy, excluding shared navigation and footer. Do not create near-duplicate pages or pad the site with filler.
 Suggested content architecture:
 ${blueprint.sections.map((section, index) => `${index + 1}. ${section.id}: ${section.purpose}`).join('\n')}
 
