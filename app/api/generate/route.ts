@@ -18,6 +18,7 @@ import {
   buildGenerationSystemPrompt,
   type GenerationBrief,
 } from '@/lib/generation/engine'
+import { normalizeCreativeBrief, toGenerationBriefFields } from '@/lib/generation/creative-brief'
 
 const MAX_BODY_BYTES = 24_000
 const MAX_GENERATED_HTML = 600_000
@@ -169,23 +170,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
 
-  if (!validateText(body.businessName, 120)) {
+  const normalizedBrief = normalizeCreativeBrief(body.creativeBrief ?? body)
+  if (!normalizedBrief || !validateText(normalizedBrief.business.name, 120)) {
     return NextResponse.json({ error: 'A valid business name is required' }, { status: 400 })
   }
 
-  const template = typeof body.template === 'string' && ALLOWED_TEMPLATES.has(body.template)
-    ? body.template
-    : 'other'
+  const mappedBrief = toGenerationBriefFields(normalizedBrief)
+  const requestedTemplate = mappedBrief.template.toLowerCase()
+  const template = ALLOWED_TEMPLATES.has(requestedTemplate) ? requestedTemplate : 'other'
 
   const brief: GenerationBrief = {
-    businessName: body.businessName.trim(),
-    offering: cleanText(body.offering, 1_000),
-    targetCustomer: cleanText(body.targetCustomer, 500),
-    goal: cleanText(body.goal, 300),
-    brandFeel: cleanText(body.brandFeel, 200),
+    ...mappedBrief,
     template,
-    businessDescription: cleanText(body.businessDescription, 3_000),
-    city: cleanText(body.city, 120),
+    creativeBrief: normalizedBrief,
     // Third-party review text is deliberately not passed to the model.
   }
 
@@ -261,6 +258,7 @@ export async function POST(req: NextRequest) {
       city: brief.city ?? '',
       template: brief.template ?? '',
       businessDescription: brief.businessDescription ?? '',
+      creativeBrief: normalizedBrief,
     },
     sections: blueprint.sections.map((section) => ({
       id: `${section.id.replace(/[^a-z0-9-]/gi, '-')}_01`,
