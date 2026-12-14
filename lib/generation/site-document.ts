@@ -24,7 +24,10 @@ export type SiteDocument = {
 }
 
 type PlanInput = {
-  sitePlan: { pages: Array<{ path: string }> }
+  sitePlan: {
+    pages: Array<{ path: string }>
+    assets?: { logoUrl: string; imageUrls: string[] }
+  }
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -76,7 +79,8 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
   const rawLogo = root.logo == null ? undefined : object(root.logo)
   const logoUrl = rawLogo ? text(rawLogo.url, 500) : null
   const logoAlt = rawLogo ? text(rawLogo.alt, 180) : null
-  if (rawLogo && (!logoUrl || !/^https:\/\//i.test(logoUrl) || !logoAlt)) return null
+  if (rawLogo && (!logoUrl || !/^https:\/\//i.test(logoUrl) || !logoAlt || logoUrl !== plan.sitePlan.assets?.logoUrl)) return null
+  const allowedImageUrls = new Set(plan.sitePlan.assets?.imageUrls ?? [])
   const rawPages = list(root.pages, 5)
   if (!siteName || !rawPages || rawPages.length < 3) return null
   const pages: SiteDocument['pages'] = []
@@ -112,7 +116,7 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
         const imageAlt = image ? text(image.alt, 180) : null
         if (!['split', 'editorial', 'centered', 'full-bleed'].includes(String(variant)) || !heading || !body ||
           (section.primaryAction != null && !primaryAction) || (section.secondaryAction != null && !secondaryAction) ||
-          (image && (!imageUrl || !/^https:\/\//i.test(imageUrl) || !imageAlt))) return null
+          (image && (!imageUrl || !/^https:\/\//i.test(imageUrl) || !allowedImageUrls.has(imageUrl) || !imageAlt))) return null
         sections.push({ id: sectionId, type, variant: variant as 'split' | 'editorial' | 'centered' | 'full-bleed', ...(text(section.eyebrow, 100) ? { eyebrow: text(section.eyebrow, 100)! } : {}), heading, body, ...(primaryAction ? { primaryAction } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(image ? { image: { url: imageUrl!, alt: imageAlt! } } : {}) })
       } else if (type === 'text') {
         const variant = section.variant
@@ -149,7 +153,7 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
           const imageUrl = text(item.imageUrl, 500)
           const alt = text(item.alt, 180)
           const description = item.description == null ? undefined : text(item.description, 300)
-          if (!title || !imageUrl || !/^https:\/\//i.test(imageUrl) || !alt || (item.description != null && !description)) return null
+          if (!title || !imageUrl || !/^https:\/\//i.test(imageUrl) || !allowedImageUrls.has(imageUrl) || !alt || (item.description != null && !description)) return null
           return { title, imageUrl, alt, ...(description ? { description } : {}) }
         })
         if (items.some(item => !item)) return null
