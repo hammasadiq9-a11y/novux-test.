@@ -159,17 +159,33 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
         const email = section.email == null ? undefined : text(section.email, 180)
         const phone = section.phone == null ? undefined : text(section.phone, 80)
         const address = section.address == null ? undefined : text(section.address, 240)
-        if (!heading || !body || (section.email != null && !email) || (section.phone != null && !phone) || (section.address != null && !address)) return null
+        if (!heading || !body || (section.email != null && (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) || (section.phone != null && (!phone || !/^[+0-9(). -]{5,40}$/.test(phone))) || (section.address != null && !address)) return null
         sections.push({ id: sectionId, type, heading, body, ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(address ? { address } : {}) })
       } else {
         return null
       }
     }
+    if (sections[0]?.type !== 'hero' || sections.filter(section => section.type === 'hero').length !== 1) return null
     pages.push({ id, path: pagePath, title, seo: { title: seoTitle, description: seoDescription }, sections })
   }
 
   const paths = pages.map(page => page.path)
-  if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length) return null
+  if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length || new Set(pages.map(page => page.title.toLowerCase())).size !== pages.length) return null
+  const validPaths = new Set(paths)
+  const sectionIds = new Set(pages.flatMap(page => page.sections.map(section => section.id)))
+  const actions = pages.flatMap(page => page.sections.flatMap(section => {
+    if (section.type === 'hero') return [section.primaryAction, section.secondaryAction].filter((item): item is SiteAction => Boolean(item))
+    if (section.type === 'cta') return [section.action]
+    return []
+  }))
+  for (const item of actions) {
+    if (item.href.startsWith('#') && !sectionIds.has(item.href.slice(1))) return null
+    if (item.href.startsWith('/') && !item.href.startsWith('//')) {
+      const [destination, anchor] = item.href.split('#')
+      if (!validPaths.has(destination || '/')) return null
+      if (anchor && !sectionIds.has(anchor)) return null
+    }
+  }
   const plannedPaths = new Set(plan.sitePlan.pages.map(page => page.path))
   if (pages.some(page => !plannedPaths.has(page.path))) return null
 
