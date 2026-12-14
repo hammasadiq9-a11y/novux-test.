@@ -56,3 +56,21 @@ test('does not override an explicit unknown industry with an old template hint',
   assert.ok(result)
   assert.equal(toGenerationBriefFields(result).template, 'other')
 })
+
+test('filters non-HTTPS external asset and reference URLs', () => {
+  const result = normalizeCreativeBrief({
+    schemaVersion: 1,
+    business: { name: 'Studio', industry: 'agency' },
+    visual: { references: ['https://design.example.test', 'javascript:alert(1)'] },
+    assets: {
+      logoUrl: 'javascript:alert(1)',
+      imageUrls: ['https://images.example.test/one.jpg', 'http://images.example.test/two.jpg'],
+      existingWebsite: 'file:///etc/passwd',
+    },
+  })
+  assert.ok(result)
+  assert.equal(result.assets.logoUrl, '')
+  assert.deepEqual(result.assets.imageUrls, ['https://images.example.test/one.jpg'])
+  assert.deepEqual(result.visual.references, ['https://design.example.test'])
+  assert.equal(result.assets.existingWebsite, '')
+})
