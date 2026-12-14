@@ -19,6 +19,7 @@ import {
   type GenerationBrief,
 } from '@/lib/generation/engine'
 import { normalizeCreativeBrief, toGenerationBriefFields } from '@/lib/generation/creative-brief'
+import { parseCreativePlan, type CreativePlan } from '@/lib/generation/planning'
 
 const MAX_BODY_BYTES = 24_000
 const MAX_GENERATED_HTML = 600_000
@@ -111,7 +112,7 @@ async function createCreativeDirection(
   apiKey: string,
   brief: GenerationBrief,
   blueprint: ReturnType<typeof buildDesignBlueprint>,
-): Promise<Record<string, unknown> | null> {
+): Promise<CreativePlan | null> {
   try {
     const response = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -137,18 +138,8 @@ async function createCreativeDirection(
     const candidate = data.candidates?.[0]
     if (candidate?.finishReason !== 'STOP') return null
     const raw = candidate?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('') ?? ''
-    const parsed = JSON.parse(raw.trim()) as Record<string, unknown>
-    const palette = parsed.palette as Record<string, unknown> | undefined
-    const typography = parsed.typography as Record<string, unknown> | undefined
-    const composition = parsed.composition as Record<string, unknown> | undefined
-    const imagery = parsed.imagery as Record<string, unknown> | undefined
-    const pageDirections = parsed.pageDirections
-    if (
-      typeof parsed.concept !== 'string' || parsed.concept.length < 12 ||
-      !palette || !typography || !composition || !imagery ||
-      !Array.isArray(pageDirections) || pageDirections.length < 3 || pageDirections.length > 5
-    ) return null
-    return parsed
+    const parsed = JSON.parse(raw.trim()) as unknown
+    return parseCreativePlan(parsed, blueprint, brief)
   } catch (error) {
     console.error('Creative direction planning error:', error)
     return null
@@ -313,7 +304,8 @@ Build a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Crea
         code: 'CREATIVE_DIRECTION_FAILED',
       }, { status: 502 })
     }
-    const generationPrompt = `${userPrompt}\n\nPROJECT-SPECIFIC CREATIVE DIRECTION (JSON)\n${JSON.stringify(creativeDirection, null, 2)}\n\nFollow this creative direction closely. Do not replace it with a generic template. Every page must reflect its page-specific layout direction.`
+    Object.assign(state, { creativePlan: creativeDirection })
+    const generationPrompt = `${userPrompt}\n\nVALIDATED SITE PLAN AND DESIGN SYSTEM (JSON)\n${JSON.stringify(creativeDirection, null, 2)}\n\nFollow the approved sitemap, page purposes and design system closely. Do not replace them with a generic template. Every page must reflect its page-specific layout direction, and all unknown business facts must remain unknown or clearly marked as owner-editable placeholders.`
     const generationRequest = {
       method: 'POST',
       headers: {
