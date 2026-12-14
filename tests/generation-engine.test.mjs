@@ -182,3 +182,35 @@ test('multi-page audit rejects broken internal navigation and repeated page cont
   assert.equal(audit.checks.distinctPageContent, false)
   assert.ok(audit.warnings.length >= 2)
 })
+
+test('uses approved creative brief details in the design blueprint', () => {
+  const creativeBrief = {
+    schemaVersion: 1,
+    source: 'creative-brief',
+    confirmedFacts: ['Northstar Legal', 'Small businesses'],
+    unknowns: ['Business location'],
+    business: { name: 'Northstar Legal', industry: 'law', location: '', description: 'A commercial law practice', stage: 'established' },
+    offer: { productsServices: 'Commercial law', differentiators: 'Plain-language advice', pricePosition: '' },
+    audience: { primary: 'Small businesses', secondary: 'Founders', market: 'Nationwide' },
+    strategy: { primaryGoal: 'Request a consultation', secondaryGoals: [], desiredAction: 'Book an introductory call' },
+    structure: { siteType: 'business', requiredPages: ['Home', 'Practice areas', 'About', 'Contact'], additionalContent: 'Explain the consultation process' },
+    visual: { direction: 'Editorial, calm and confident', preferredColors: 'Ink and warm ivory', avoid: 'Generic gradients', references: ['https://example.com'] },
+    functionality: { requested: ['Appointment booking'], notes: 'Booking needs a real calendar integration' },
+    assets: { logoUrl: '', imageUrls: [], existingWebsite: '', contentNotes: '' },
+    notes: '',
+  }
+  const blueprint = buildDesignBlueprint({
+    businessName: 'Northstar Legal',
+    template: 'law',
+    offering: 'Commercial law',
+    creativeBrief,
+  })
+  assert.equal(blueprint.industry, 'professional-services')
+  assert.deepEqual(blueprint.requestedPages, ['Home', 'Practice areas', 'About', 'Contact'])
+  assert.deepEqual(blueprint.requestedFunctionality, ['Appointment booking'])
+  assert.ok(blueprint.businessSpecificRequirements.includes('Plain-language advice'))
+  assert.ok(blueprint.visualPreferences.includes('Preferred colours: Ink and warm ivory'))
+  const prompt = buildGenerationSystemPrompt(blueprint)
+  assert.match(prompt, /Practice areas/)
+  assert.match(prompt, /Appointment booking/)
+})
