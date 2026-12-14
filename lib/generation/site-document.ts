@@ -48,6 +48,20 @@ function href(value: unknown): string | null {
   if (/^(?:https:\/\/|mailto:|tel:|whatsapp:\/\/)[^\s<>]+$/i.test(result)) return result
   return null
 }
+function pageWordCount(sections: SiteSection[]): number {
+  const copy: string[] = []
+  for (const section of sections) {
+    if (section.type === 'hero') copy.push(section.eyebrow ?? '', section.heading, section.body, section.primaryAction?.label ?? '', section.secondaryAction?.label ?? '')
+    else if (section.type === 'text') copy.push(section.heading, section.body)
+    else if (section.type === 'cards' || section.type === 'list') copy.push(section.heading, section.intro ?? '', ...section.items.flatMap(item => [item.title, item.description]))
+    else if (section.type === 'gallery') copy.push(section.heading, ...section.items.flatMap(item => [item.title, item.description ?? '']))
+    else if (section.type === 'faq') copy.push(section.heading, ...section.items.flatMap(item => [item.question, item.answer]))
+    else if (section.type === 'cta') copy.push(section.heading, section.body, section.action.label)
+    else copy.push(section.heading, section.body, section.email ?? '', section.phone ?? '', section.address ?? '')
+  }
+  return copy.join(' ').match(/[a-z0-9]+/gi)?.length ?? 0
+}
+
 function action(value: unknown): SiteAction | null {
   const item = object(value)
   const label = text(item.label, 80)
@@ -165,7 +179,7 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
         return null
       }
     }
-    if (sections[0]?.type !== 'hero' || sections.filter(section => section.type === 'hero').length !== 1) return null
+    if (sections[0]?.type !== 'hero' || sections.filter(section => section.type === 'hero').length !== 1 || pageWordCount(sections) < 90) return null
     pages.push({ id, path: pagePath, title, seo: { title: seoTitle, description: seoDescription }, sections })
   }
 
