@@ -1,9 +1,7 @@
 import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { parseSiteDocument } from '../lib/generation/site-document.ts'
 import { renderSiteDocument } from '../lib/generation/renderer.ts'
 
