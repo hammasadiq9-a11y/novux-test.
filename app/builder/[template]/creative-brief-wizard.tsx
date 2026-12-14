@@ -1,6 +1,6 @@
  'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CreativeBrief } from '@/lib/generation/creative-brief'
 
 type Props = {
@@ -8,13 +8,14 @@ type Props = {
   initialBusinessName: string
   initialLocation: string
   error?: string
+  savedBrief?: CreativeBrief | null
   onGenerate: (brief: CreativeBrief) => void
 }
 
 const pageOptions = ['Home', 'About', 'Services', 'Products', 'Menu', 'Portfolio', 'Case studies', 'Pricing', 'FAQ', 'Contact']
 const featureOptions = ['Contact enquiries', 'Appointment booking', 'Reservations', 'Product catalogue', 'Shopping cart', 'Customer account', 'Newsletter signup', 'WhatsApp contact', 'Location map', 'Search and filtering']
 
-const initialBrief = (template: string, name: string, location: string): CreativeBrief => ({
+const createInitialBrief = (template: string, name: string, location: string): CreativeBrief => ({
   schemaVersion: 1,
   business: { name, industry: template === 'other' ? '' : template, location, description: '', stage: 'unsure' },
   offer: { productsServices: '', differentiators: '', pricePosition: '' },
@@ -37,11 +38,12 @@ const labelStyle: React.CSSProperties = {
 }
 const helpStyle: React.CSSProperties = { color: '#858c99', fontSize: 12, lineHeight: 1.55, marginTop: 7 }
 
-export default function CreativeBriefWizard({ template, initialBusinessName, initialLocation, error, onGenerate }: Props) {
-  const [brief, setBrief] = useState<CreativeBrief>(() => initialBrief(template, initialBusinessName, initialLocation))
+export default function CreativeBriefWizard({ template, initialBusinessName, initialLocation, error, savedBrief, onGenerate }: Props) {
+  const [brief, setBrief] = useState<CreativeBrief>(() => savedBrief ?? createInitialBrief(template, initialBusinessName, initialLocation))
   const [step, setStep] = useState(0)
   const [referenceInput, setReferenceInput] = useState('')
   const [busy, setBusy] = useState(false)
+  useEffect(() => { if (error) setStep(4) }, [error])
   const industry = brief.business.industry.toLowerCase()
   const offerPrompt = useMemo(() => {
     if (/restaurant|cafe|food|bakery/.test(industry)) return 'Describe your menu, cuisine, signature dishes or dining experience.'
