@@ -92,6 +92,19 @@ function hex(value: unknown): string | null {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : null
 }
 
+function relativeLuminance(value: string): number {
+  const channels = [1, 3, 5].map(index => parseInt(value.slice(index, index + 2), 16) / 255)
+  const linear = channels.map(channel =>
+    channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  )
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+}
+
+function contrastRatio(left: string, right: string): number {
+  const values = [relativeLuminance(left), relativeLuminance(right)].sort((a, b) => b - a)
+  return (values[0] + 0.05) / (values[1] + 0.05)
+}
+
 export function parseCreativePlan(
   input: unknown,
   blueprint: BlueprintInput,
@@ -143,6 +156,13 @@ export function parseCreativePlan(
     !concept || !designRationale || !background || !surface || !textColor || !muted || !accent ||
     !accentUse || !display || !body || !hierarchy || !hero || !grid || !sections || !navigation ||
     !subject || !treatment || !fallback || !interaction || !avoid
+  ) return null
+
+  if (
+    contrastRatio(textColor, background) < 4.5 ||
+    contrastRatio(textColor, surface) < 4.5 ||
+    contrastRatio(muted, background) < 4.5 ||
+    contrastRatio(muted, surface) < 4.5
   ) return null
 
   return {
