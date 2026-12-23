@@ -198,13 +198,15 @@ async function createCreativeDirection(
           model, attempt: attempt + 1, reasons: validationDiagnostics.slice(0, 5),
         })
       } catch (error) {
-        lastProviderStatus = 0
-        sawProviderOverload = true
-        console.error('Creative direction request failed:', {
-          model,
-          attempt: attempt + 1,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-        })
+        const errorName = error instanceof Error ? error.name : 'UnknownError'
+        const networkFailure = ['AbortError', 'TimeoutError', 'TypeError'].includes(errorName)
+        if (networkFailure) {
+          lastProviderStatus = 0
+          sawProviderOverload = true
+        } else {
+          lastValidationReason = 'The provider returned a response Novux could not read.'
+        }
+        console.error('Creative direction request failed:', { model, attempt: attempt + 1, errorName })
         if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 750))
       }
     }
@@ -346,6 +348,7 @@ ${JSON.stringify({
     offering: brief.offering || null,
     targetCustomer: brief.targetCustomer || null,
     primaryGoal: brief.goal || null,
+    secondaryGoals: normalizedBrief.strategy.secondaryGoals,
     requestedBrandFeel: brief.brandFeel || null,
     businessType: brief.template || null,
     description: brief.businessDescription || null,
