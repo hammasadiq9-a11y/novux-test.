@@ -16,6 +16,7 @@ export default function AuthPage() {
   const [mode,         setMode]         = useState<Mode>('login')
   const [email,        setEmail]        = useState('')
   const [password,     setPassword]     = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [name,         setName]         = useState('')
   const [loading,      setLoading]      = useState(false)
   const [error,        setError]        = useState('')
@@ -46,7 +47,7 @@ export default function AuthPage() {
     gsap.to(cardRef.current, {
       opacity: 0, y: 8, duration: 0.2, ease: 'power2.in',
       onComplete: () => {
-        setMode(m); setError(''); setSuccess('')
+        setMode(m); setError(''); setSuccess(''); setShowPassword(false)
         gsap.to(cardRef.current, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' })
       }
     })
@@ -235,12 +236,20 @@ export default function AuthPage() {
                   </button>
                 )}
               </div>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                onFocus={() => setFocusedField('password')}
-                onBlur={() => setFocusedField('')}
-                onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
-                style={inputStyle(focusedField === 'password')} />
+              <div style={{ position: 'relative' }}>
+                <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField('')}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+                  style={{ ...inputStyle(focusedField === 'password'), paddingRight: '4.5rem' }} />
+                <button type="button" onClick={() => setShowPassword(value => !value)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  style={{ position: 'absolute', right: '0.875rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'rgba(255,255,255,0.55)', cursor: 'pointer', fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, padding: '0.35rem' }}>
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </div>
           )}
         </div>
