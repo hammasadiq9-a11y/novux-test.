@@ -66,6 +66,13 @@ test('validates and deterministically renders a structured multi-page site', () 
   assert.doesNotMatch(rendered.html, /<form\b/i)
 })
 
+test('does not report diagnostics for a valid structured site document', () => {
+  const diagnostics = []
+  const document = parseSiteDocument(source, plan, diagnostics)
+  assert.ok(document)
+  assert.deepEqual(diagnostics, [])
+})
+
 test('rejects dead internal actions, duplicate routes and missing page heroes', () => {
   const deadAction = structuredClone(source)
   deadAction.pages[0].sections[0].primaryAction.href = '/missing'
@@ -78,6 +85,15 @@ test('rejects dead internal actions, duplicate routes and missing page heroes', 
   const noHero = structuredClone(source)
   noHero.pages[1].sections[0].type = 'text'
   assert.equal(parseSiteDocument(noHero, plan), null)
+})
+
+test('reports a precise parser rule when a multi-page document is rejected', () => {
+  const invalid = structuredClone(source)
+  invalid.pages[1].sections[0].variant = 'unsupported'
+  const diagnostics = []
+  assert.equal(parseSiteDocument(invalid, plan, diagnostics), null)
+  assert.equal(diagnostics.length, 1)
+  assert.match(diagnostics[0], /parser rule line/)
 })
 
 test('escapes business copy and rejects unsafe image URLs', () => {

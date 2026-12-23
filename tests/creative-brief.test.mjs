@@ -20,6 +20,24 @@ test('normalizes a structured creative brief and preserves unknowns', () => {
   assert.deepEqual(toGenerationBriefFields(result).targetCustomer, 'Small businesses')
 })
 
+test('preserves multiple website objectives and their primary-secondary order', () => {
+  const result = normalizeCreativeBrief({
+    schemaVersion: 1,
+    business: { name: 'Saffron Table', industry: 'restaurant' },
+    strategy: {
+      primaryGoal: 'Get enquiries or calls',
+      secondaryGoals: ['Build trust and explain expertise', 'Book appointments or reservations'],
+    },
+  })
+  assert.ok(result)
+  assert.equal(result.strategy.primaryGoal, 'Get enquiries or calls')
+  assert.deepEqual(result.strategy.secondaryGoals, [
+    'Build trust and explain expertise',
+    'Book appointments or reservations',
+  ])
+  assert.equal(toGenerationBriefFields(result).goal, 'Get enquiries or calls')
+})
+ 
 test('accepts legacy generation payloads during migration', () => {
   const result = normalizeCreativeBrief({
     businessName: 'Nova Studio',

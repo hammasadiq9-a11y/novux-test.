@@ -73,16 +73,17 @@ function action(value: unknown): SiteAction | null {
   return label && destination ? { label, href: destination } : null
 }
 
-export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument | null {
+export function parseSiteDocument(input: unknown, plan: PlanInput, diagnostics: string[] = []): SiteDocument | null {
+  const reject = (reason: string): null => { diagnostics.push(reason); return null }
   const root = object(input)
   const siteName = text(root.siteName, 120)
   const rawLogo = root.logo == null ? undefined : object(root.logo)
   const logoUrl = rawLogo ? text(rawLogo.url, 500) : null
   const logoAlt = rawLogo ? text(rawLogo.alt, 180) : null
-  if (rawLogo && (!logoUrl || !/^https:\/\//i.test(logoUrl) || !logoAlt || logoUrl !== plan.sitePlan.assets?.logoUrl)) return null
+  if (rawLogo && (!logoUrl || !/^https:\/\//i.test(logoUrl) || !logoAlt || logoUrl !== plan.sitePlan.assets?.logoUrl)) return reject('site document schema validation failed at parser rule line 8')
   const allowedImageUrls = new Set(plan.sitePlan.assets?.imageUrls ?? [])
   const rawPages = list(root.pages, 5)
-  if (!siteName || !rawPages || rawPages.length < 3) return null
+  if (!siteName || !rawPages || rawPages.length < 3) return reject('site document schema validation failed at parser rule line 11')
   const pages: SiteDocument['pages'] = []
 
   for (const rawPage of rawPages) {
@@ -94,7 +95,7 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
     const seoTitle = text(seo.title, 160)
     const seoDescription = text(seo.description, 320)
     const rawSections = list(page.sections, 12)
-    if (!id || !/^[a-z0-9-]+$/.test(id) || !pagePath || !title || !seoTitle || !seoDescription || !rawSections || rawSections.length < 3) return null
+    if (!id || !/^[a-z0-9-]+$/.test(id) || !pagePath || !title || !seoTitle || !seoDescription || !rawSections || rawSections.length < 3) return reject('site document schema validation failed at parser rule line 23')
 
     const sections: SiteSection[] = []
     const sectionIds = new Set<string>()
@@ -102,7 +103,7 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
       const section = object(rawSection)
       const sectionId = text(section.id, 60)
       const type = section.type
-      if (!sectionId || !/^[a-z0-9-]+$/.test(sectionId) || sectionIds.has(sectionId)) return null
+      if (!sectionId || !/^[a-z0-9-]+$/.test(sectionId) || sectionIds.has(sectionId)) return reject('site document schema validation failed at parser rule line 31')
       sectionIds.add(sectionId)
 
       if (type === 'hero') {
@@ -116,65 +117,65 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
         const imageAlt = image ? text(image.alt, 180) : null
         if (!['split', 'editorial', 'centered', 'full-bleed'].includes(String(variant)) || !heading || !body ||
           (section.primaryAction != null && !primaryAction) || (section.secondaryAction != null && !secondaryAction) ||
-          (image && (!imageUrl || !/^https:\/\//i.test(imageUrl) || !allowedImageUrls.has(imageUrl) || !imageAlt))) return null
+          (image && (!imageUrl || !/^https:\/\//i.test(imageUrl) || !allowedImageUrls.has(imageUrl) || !imageAlt))) return reject('site document schema validation failed at parser rule line 45')
         sections.push({ id: sectionId, type, variant: variant as 'split' | 'editorial' | 'centered' | 'full-bleed', ...(text(section.eyebrow, 100) ? { eyebrow: text(section.eyebrow, 100)! } : {}), heading, body, ...(primaryAction ? { primaryAction } : {}), ...(secondaryAction ? { secondaryAction } : {}), ...(image ? { image: { url: imageUrl!, alt: imageAlt! } } : {}) })
       } else if (type === 'text') {
         const variant = section.variant
         const heading = text(section.heading, 180)
         const body = text(section.body, 1800)
-        if (!['narrow', 'wide', 'split'].includes(String(variant)) || !heading || !body) return null
+        if (!['narrow', 'wide', 'split'].includes(String(variant)) || !heading || !body) return reject('site document schema validation failed at parser rule line 51')
         sections.push({ id: sectionId, type, variant: variant as 'narrow' | 'wide' | 'split', heading, body })
       } else if (type === 'cards' || type === 'list') {
         const heading = text(section.heading, 180)
         const intro = section.intro == null ? undefined : text(section.intro, 500)
         const rawItems = list(section.items, 8)
-        if (!heading || !rawItems || (section.intro != null && !intro)) return null
+        if (!heading || !rawItems || (section.intro != null && !intro)) return reject('site document schema validation failed at parser rule line 57')
         const items = rawItems.map(value => {
           const item = object(value)
           const itemTitle = text(item.title, 120)
           const description = text(item.description, 500)
           return itemTitle && description ? { title: itemTitle, description } : null
         })
-        if (items.some(item => !item)) return null
+        if (items.some(item => !item)) return reject('site document schema validation failed at parser rule line 64')
         if (type === 'cards') {
-          if (!['services', 'features', 'editorial'].includes(String(section.variant))) return null
+          if (!['services', 'features', 'editorial'].includes(String(section.variant))) return reject('site document schema validation failed at parser rule line 66')
           sections.push({ id: sectionId, type, variant: section.variant as 'services' | 'features' | 'editorial', heading, ...(intro ? { intro } : {}), items: items as Array<{ title: string; description: string }> })
         } else {
-          if (!['steps', 'menu', 'plain'].includes(String(section.variant))) return null
+          if (!['steps', 'menu', 'plain'].includes(String(section.variant))) return reject('site document schema validation failed at parser rule line 69')
           sections.push({ id: sectionId, type, variant: section.variant as 'steps' | 'menu' | 'plain', heading, ...(intro ? { intro } : {}), items: items as Array<{ title: string; description: string }> })
         }
       } else if (type === 'gallery') {
         const heading = text(section.heading, 180)
         const rawItems = list(section.items, 8)
-        if (!heading || !rawItems) return null
+        if (!heading || !rawItems) return reject('site document schema validation failed at parser rule line 75')
         const items = rawItems.map(value => {
           const item = object(value)
           const title = text(item.title, 120)
           const imageUrl = text(item.imageUrl, 500)
           const alt = text(item.alt, 180)
           const description = item.description == null ? undefined : text(item.description, 300)
-          if (!title || !imageUrl || !/^https:\/\//i.test(imageUrl) || !allowedImageUrls.has(imageUrl) || !alt || (item.description != null && !description)) return null
+          if (!title || !imageUrl || !/^https:\/\//i.test(imageUrl) || !allowedImageUrls.has(imageUrl) || !alt || (item.description != null && !description)) return reject('site document schema validation failed at parser rule line 82')
           return { title, imageUrl, alt, ...(description ? { description } : {}) }
         })
-        if (items.some(item => !item)) return null
+        if (items.some(item => !item)) return reject('site document schema validation failed at parser rule line 85')
         sections.push({ id: sectionId, type, heading, items: items as Array<{ title: string; imageUrl: string; alt: string; description?: string }> })
       } else if (type === 'faq') {
         const heading = text(section.heading, 180)
         const rawItems = list(section.items, 10)
-        if (!heading || !rawItems) return null
+        if (!heading || !rawItems) return reject('site document schema validation failed at parser rule line 90')
         const items = rawItems.map(value => {
           const item = object(value)
           const question = text(item.question, 220)
           const answer = text(item.answer, 700)
           return question && answer ? { question, answer } : null
         })
-        if (items.some(item => !item)) return null
+        if (items.some(item => !item)) return reject('site document schema validation failed at parser rule line 97')
         sections.push({ id: sectionId, type, heading, items: items as Array<{ question: string; answer: string }> })
       } else if (type === 'cta') {
         const heading = text(section.heading, 180)
         const body = text(section.body, 700)
         const callToAction = action(section.action)
-        if (!heading || !body || !callToAction) return null
+        if (!heading || !body || !callToAction) return reject('site document schema validation failed at parser rule line 103')
         sections.push({ id: sectionId, type, heading, body, action: callToAction })
       } else if (type === 'contact') {
         const heading = text(section.heading, 180)
@@ -182,20 +183,20 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
         const email = section.email == null ? undefined : text(section.email, 180)
         const phone = section.phone == null ? undefined : text(section.phone, 80)
         const address = section.address == null ? undefined : text(section.address, 240)
-        if (!heading || !body || (section.email != null && (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) || (section.phone != null && (!phone || !/^[+0-9(). -]{5,40}$/.test(phone))) || (section.address != null && !address)) return null
+        if (!heading || !body || (section.email != null && (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) || (section.phone != null && (!phone || !/^[+0-9(). -]{5,40}$/.test(phone))) || (section.address != null && !address)) return reject('site document schema validation failed at parser rule line 111')
         sections.push({ id: sectionId, type, heading, body, ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(address ? { address } : {}) })
       } else {
-        return null
+        return reject('site document schema validation failed at parser rule line 114')
       }
     }
-    if (sections[0]?.type !== 'hero' || sections.filter(section => section.type === 'hero').length !== 1 || pageWordCount(sections) < 90) return null
+    if (sections[0]?.type !== 'hero' || sections.filter(section => section.type === 'hero').length !== 1 || pageWordCount(sections) < 90) return reject('site document schema validation failed at parser rule line 117')
     pages.push({ id, path: pagePath, title, seo: { title: seoTitle, description: seoDescription }, sections })
   }
 
   const paths = pages.map(page => page.path)
-  if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length || new Set(pages.map(page => page.title.toLowerCase())).size !== pages.length) return null
+  if (!paths.includes('/') || new Set(paths).size !== paths.length || new Set(pages.map(page => page.id)).size !== pages.length || new Set(pages.map(page => page.title.toLowerCase())).size !== pages.length) return reject('site document schema validation failed at parser rule line 122')
   const plannedPaths = new Set(plan.sitePlan.pages.map(page => page.path))
-  if (pages.length !== plannedPaths.size || paths.some(pagePath => !plannedPaths.has(pagePath))) return null
+  if (pages.length !== plannedPaths.size || paths.some(pagePath => !plannedPaths.has(pagePath))) return reject('site document schema validation failed at parser rule line 124')
 
   for (const page of pages) {
     const localSectionIds = new Set(page.sections.map(section => section.id))
@@ -205,12 +206,12 @@ export function parseSiteDocument(input: unknown, plan: PlanInput): SiteDocument
       return []
     })
     for (const item of actions) {
-      if (item.href.startsWith('#') && !localSectionIds.has(item.href.slice(1))) return null
+      if (item.href.startsWith('#') && !localSectionIds.has(item.href.slice(1))) return reject('site document schema validation failed at parser rule line 134')
       if (item.href.startsWith('/') && !item.href.startsWith('//')) {
         const [destination, anchor] = item.href.split('#')
         const targetPage = pages.find(candidate => candidate.path === (destination || '/'))
-        if (!targetPage) return null
-        if (anchor && !targetPage.sections.some(section => section.id === anchor)) return null
+        if (!targetPage) return reject('site document schema validation failed at parser rule line 138')
+        if (anchor && !targetPage.sections.some(section => section.id === anchor)) return reject('site document schema validation failed at parser rule line 139')
       }
     }
   }

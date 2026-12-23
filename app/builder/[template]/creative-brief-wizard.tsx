@@ -14,6 +14,7 @@ type Props = {
 
 const pageOptions = ['Home', 'About', 'Services', 'Practice areas', 'Products', 'Menu', 'Portfolio', 'Case studies', 'Pricing', 'FAQ', 'Contact', 'Bookings', 'Rooms & stays', 'Courses', 'Programmes', 'Admissions', 'Properties', 'Locations', 'Team', 'Delivery & returns']
 const featureOptions = ['Contact enquiries', 'Appointment booking', 'Reservations', 'Product catalogue', 'Shopping cart', 'Customer account', 'Newsletter signup', 'WhatsApp contact', 'Location map', 'Search and filtering']
+const objectiveOptions = ['Get enquiries or calls', 'Sell products', 'Build trust and explain expertise', 'Showcase work', 'Book appointments or reservations', 'Introduce a new product', 'Share information or education', 'Not sure yet']
 
 const createInitialBrief = (template: string, name: string, location: string): CreativeBrief => ({
   schemaVersion: 1,
@@ -169,10 +170,39 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
               {sectionTitle('03 · Website strategy', 'What should this website achieve?', 'Novux will recommend a structure based on the business. You remain in control and can change the page list before anything is generated.')}
               <div style={{ display: 'grid', gap: 20 }}>
                 <div>
-                  <label style={labelStyle}>Main objective</label>
+                  <label style={labelStyle}>Website objectives</label>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 9 }}>
-                    {['Get enquiries or calls','Sell products','Build trust and explain expertise','Showcase work','Book appointments or reservations','Introduce a new product','Share information or education','Not sure yet'].map(v => choice(v, brief.strategy.primaryGoal === v, () => updateGroup('strategy', { primaryGoal: v })))}
+                    {objectiveOptions.map(value => {
+                      const selected = brief.strategy.primaryGoal === value || brief.strategy.secondaryGoals.includes(value)
+                      return choice(value, selected, () => {
+                        if (brief.strategy.primaryGoal === value) {
+                          const [nextPrimary = '', ...remaining] = brief.strategy.secondaryGoals
+                          updateGroup('strategy', { primaryGoal: nextPrimary, secondaryGoals: remaining })
+                        } else if (brief.strategy.secondaryGoals.includes(value)) {
+                          updateGroup('strategy', { secondaryGoals: brief.strategy.secondaryGoals.filter(item => item !== value) })
+                        } else if (!brief.strategy.primaryGoal) {
+                          updateGroup('strategy', { primaryGoal: value })
+                        } else {
+                          updateGroup('strategy', { secondaryGoals: [...brief.strategy.secondaryGoals, value] })
+                        }
+                      })
+                    })}
                   </div>
+                  <p style={helpStyle}>Select every objective that matters. Your first selected objective is primary; the others are secondary.</p>
+                  {brief.strategy.secondaryGoals.length > 0 && (
+                    <div style={{ marginTop: 14 }}>
+                      <label style={labelStyle}>Primary objective</label>
+                      <select value={brief.strategy.primaryGoal} onChange={event => {
+                        const nextPrimary = event.target.value
+                        updateGroup('strategy', {
+                          primaryGoal: nextPrimary,
+                          secondaryGoals: [brief.strategy.primaryGoal, ...brief.strategy.secondaryGoals].filter(value => value !== nextPrimary),
+                        })
+                      }} style={inputStyle}>
+                        {[brief.strategy.primaryGoal, ...brief.strategy.secondaryGoals].map(value => <option key={value} value={value}>{value}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
                 {field('What should a visitor do next? (optional)', brief.strategy.desiredAction, v => updateGroup('strategy', { desiredAction: v }), 'Call, request a quote, book a visit, explore products…')}
                 <div>
@@ -221,7 +251,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
               <div style={{ border: '1px solid #2b303a', borderRadius: 16, padding: 20, background: '#111318', display: 'grid', gap: 18 }}>
                 <div><p style={labelStyle}>Business</p><p>{brief.business.name}</p><p style={helpStyle}>{brief.business.industry || 'Industry not specified'} · {brief.business.location || 'Location not specified'}</p><p style={{ color: '#aeb5c1', fontSize: 13, lineHeight: 1.6 }}>{brief.business.description || 'No business description supplied.'}</p><p style={helpStyle}>{brief.business.industryDetails || 'No industry-specific details supplied.'}</p></div>
                 <div><p style={labelStyle}>Offer & audience</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.offer.productsServices || 'Offer not specified'} </p><p style={helpStyle}>Audience: {brief.audience.primary || 'Novux will infer a general audience from the offer.'}</p></div>
-                <div><p style={labelStyle}>Strategy & pages</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.strategy.primaryGoal || 'Novux will recommend a primary objective.'}</p><p style={helpStyle}>{brief.structure.requiredPages.length ? brief.structure.requiredPages.join(' · ') : 'Novux will recommend the sitemap.'}</p></div>
+                <div><p style={labelStyle}>Strategy & pages</p><p style={{ color: '#d8dce3', fontSize: 13 }}>Primary: {brief.strategy.primaryGoal || 'Novux will recommend a primary objective.'}</p><p style={helpStyle}>Also: {brief.strategy.secondaryGoals.join(' · ') || 'No secondary objectives selected.'}</p><p style={helpStyle}>{brief.structure.requiredPages.length ? brief.structure.requiredPages.join(' · ') : 'Novux will recommend the sitemap.'}</p></div>
                 <div><p style={labelStyle}>Visual direction</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.visual.direction || 'Novux will propose a direction.'}</p><p style={helpStyle}>{brief.visual.preferredColors || 'No preferred colours supplied.'}</p></div>
                 <div><p style={labelStyle}>Requested functionality</p><p style={{ color: '#d8dce3', fontSize: 13 }}>{brief.functionality.requested.join(' · ') || 'No special functionality requested.'}</p></div>
                 <div><p style={labelStyle}>Brand assets</p><p style={{ color: '#d8dce3', fontSize: 13 }}>Logo: {brief.assets.logoUrl ? 'Provided' : 'Not provided'} · Images: {brief.assets.imageUrls.length} supplied · References: {brief.visual.references.length}</p><p style={helpStyle}>If no genuine images are supplied, Novux will use a text-led design rather than inventing image URLs.</p></div>
@@ -245,7 +275,7 @@ export default function CreativeBriefWizard({ template, initialBusinessName, ini
           <button type="button" onClick={() => setStep(v => Math.max(0, v - 1))} disabled={step === 0} style={{ border: '1px solid #343a45', borderRadius: 10, padding: '12px 20px', background: 'transparent', color: step === 0 ? '#555' : '#e5e7eb', cursor: step === 0 ? 'not-allowed' : 'pointer' }}>Back</button>
           {step < 4
             ? <button type="button" disabled={!canContinue} onClick={() => setStep(v => Math.min(4, v + 1))} style={{ border: 0, borderRadius: 10, padding: '12px 22px', background: '#c7f36b', color: '#10120b', fontWeight: 800, cursor: 'pointer' }}>Continue to {stages[step + 1]} →</button>
-            : <button type="button" disabled={!brief.business.name.trim() || busy} onClick={() => { setBusy(true); onGenerate(brief) }} style={{ border: 0, borderRadius: 10, padding: '12px 22px', background: '#c7f36b', color: '#10120b', fontWeight: 800, cursor: 'pointer', opacity: busy ? .6 : 1 }}>{busy ? 'Preparing your website…' : 'Approve brief & build website →'}</button>}
+            : <button type="button" disabled={!brief.business.name.trim() || busy} onClick={() => { setBusy(true); onGenerate(brief) }} style={{ border: 0, borderRadius: 10, padding: '12px 22px', background: '#c7f36b', color: '#10120b', fontWeight: 800, cursor: 'pointer', opacity: busy ? .6 : 1 }}>{busy ? 'Preparing your website…' : error ? 'Retry website generation →' : 'Approve brief & build website →'}</button>}
         </footer>
       </div>
     </main>

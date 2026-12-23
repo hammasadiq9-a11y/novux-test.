@@ -62,10 +62,23 @@ test('rejects invalid design tokens and missing design decisions', () => {
   assert.equal(parseCreativePlan(incomplete, blueprint, brief), null)
 })
 
-test('rejects design palettes with insufficient text contrast', () => {
+test('automatically repairs muted text contrast while preserving the rest of the plan', () => {
   const lowContrast = structuredClone(validPlan)
   lowContrast.palette.muted = '#666666'
-  assert.equal(parseCreativePlan(lowContrast, blueprint, brief), null)
+  const plan = parseCreativePlan(lowContrast, blueprint, brief)
+  assert.ok(plan)
+  assert.notEqual(plan.designSystem.palette.muted, '#666666')
+  const luminance = (hex) => {
+    const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255)
+    const linear = channels.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+  }
+  const ratio = (a, b) => {
+    const values = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (values[0] + 0.05) / (values[1] + 0.05)
+  }
+  assert.ok(ratio(plan.designSystem.palette.muted, plan.designSystem.palette.background) >= 4.5)
+  assert.ok(ratio(plan.designSystem.palette.muted, plan.designSystem.palette.surface) >= 4.5)
 })
 
 test('keeps all user-requested pages when the sitemap fits within the page limit', () => {
@@ -83,8 +96,10 @@ test('keeps all user-requested pages when the sitemap fits within the page limit
   assert.equal(parseCreativePlan(omittedPage, blueprint, withRequests), null)
 })
 
-test('rejects accent colours that cannot support readable primary actions', () => {
+test('automatically adjusts an accent that fails contrast against the page background', () => {
   const lowContrastAccent = structuredClone(validPlan)
   lowContrastAccent.palette.accent = '#222222'
-  assert.equal(parseCreativePlan(lowContrastAccent, blueprint, brief), null)
+  const plan = parseCreativePlan(lowContrastAccent, blueprint, brief)
+  assert.ok(plan)
+  assert.notEqual(plan.designSystem.palette.accent, '#222222')
 })

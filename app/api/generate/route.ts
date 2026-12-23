@@ -101,42 +101,128 @@ async function repairSiteDocument(
   return null
 }
 
+type CreativeDirectionResult =
+  | { plan: CreativePlan; model: string }
+  | { plan: null; code: 'AI_PROVIDER_BUSY' | 'CREATIVE_PLAN_INVALID' | 'AI_PROVIDER_ERROR'; reason: string }
+
 async function createCreativeDirection(
   apiKey: string,
   brief: GenerationBrief,
   blueprint: ReturnType<typeof buildDesignBlueprint>,
-): Promise<CreativePlan | null> {
-  try {
-    const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        signal: AbortSignal.timeout(30_000),
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: buildCreativeDirectionPrompt(brief, blueprint) }] }],
-          generationConfig: {
-            maxOutputTokens: 3_500,
-            responseMimeType: 'application/json',
-            temperature: 0.85,
+): Promise<CreativeDirectionResult> {
+  const prompt = buildCreativeDirectionPrompt(brief, blueprint)
+  const primaryModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash'
+  const models = [...new Set([primaryModel, fallbackModel])]
+  const retryableStatuses = new Set([408, 429, 500, 502, 503, 504])
+  let sawProviderOverload = false
+  let lastValidationReason = ''
+  let lastProviderStatus = 0
+
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            signal: AbortSignal.timeout(35_000),
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                maxOutputTokens: 3_500,
+                responseMimeType: 'application/json',
+                temperature: 0.75,
+              },
+            }),
           },
-        }),
-      },
-    )
-    if (!response.ok) {
-      console.error('Creative direction planning failed:', response.status, (await response.text()).slice(0, 1_000))
-      return null
+        )
+
+        if (!response.ok) {
+          lastProviderStatus = response.status
+          if (retryableStatuses.has(response.status)) sawProviderOverload = true
+          console.error('Creative direction provider request failed:', {
+            model, status: response.status, attempt: attempt + 1,
+          })
+          if (retryableStatuses.has(response.status) && attempt === 0) {
+            const retryAfter = Number(response.headers.get('retry-after'))
+            const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+              ? Math.min(retryAfter * 1_000, 5_000)
+              : 1_000
+            await new Promise(resolve => setTimeout(resolve, delayMs))
+            continue
+          }
+          break
+        }
+
+        const data = await response.json()
+        const candidate = data.candidates?.[0]
+        if (candidate?.finishReason !== 'STOP') {
+          lastValidationReason = candidate?.finishReason === 'SAFETY'
+            ? 'The provider blocked the design response. Review the brief and try again.'
+            : 'The provider returned an incomplete design response.'
+          console.error('Creative direction response incomplete:', {
+            model, finishReason: candidate?.finishReason ?? 'missing', attempt: attempt + 1,
+          })
+          continue
+        }
+
+        const raw = candidate?.content?.parts
+          ?.map((part: { text?: string }) => part.text ?? '')
+          .join('')
+          .trim() ?? ''
+        if (!raw) {
+          lastValidationReason = 'The provider returned an empty design response.'
+          continue
+        }
+
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(raw.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
+        } catch {
+          lastValidationReason = 'The provider returned malformed design data.'
+          console.error('Creative direction response was not valid JSON:', { model, responseLength: raw.length })
+          continue
+        }
+
+        const validationDiagnostics: string[] = []
+        const plan = parseCreativePlan(parsed, blueprint, brief, validationDiagnostics)
+        if (plan) {
+          console.info('Creative direction plan validated:', { model, attempt: attempt + 1 })
+          return { plan, model }
+        }
+
+        lastValidationReason = validationDiagnostics.slice(0, 3).join('; ') || 'The generated design did not pass validation.'
+        console.warn('Creative direction plan validation failed:', {
+          model, attempt: attempt + 1, reasons: validationDiagnostics.slice(0, 5),
+        })
+      } catch (error) {
+        const errorName = error instanceof Error ? error.name : 'UnknownError'
+        const networkFailure = ['AbortError', 'TimeoutError', 'TypeError'].includes(errorName)
+        if (networkFailure) {
+          lastProviderStatus = 0
+          sawProviderOverload = true
+        } else {
+          lastValidationReason = 'The provider returned a response Novux could not read.'
+        }
+        console.error('Creative direction request failed:', { model, attempt: attempt + 1, errorName })
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 750))
+      }
     }
-    const data = await response.json()
-    const candidate = data.candidates?.[0]
-    if (candidate?.finishReason !== 'STOP') return null
-    const raw = candidate?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('') ?? ''
-    const parsed = JSON.parse(raw.trim()) as unknown
-    return parseCreativePlan(parsed, blueprint, brief)
-  } catch (error) {
-    console.error('Creative direction planning error:', error)
-    return null
   }
+
+  if (lastValidationReason) {
+    return { plan: null, code: 'CREATIVE_PLAN_INVALID', reason: lastValidationReason.slice(0, 500) }
+  }
+  if (sawProviderOverload) {
+    return {
+      plan: null,
+      code: 'AI_PROVIDER_BUSY',
+      reason: lastProviderStatus ? `The AI provider returned a temporary service error (HTTP ${lastProviderStatus}).` : 'The AI provider did not respond before the request timed out.',
+    }
+  }
+  return { plan: null, code: 'AI_PROVIDER_ERROR', reason: 'The AI provider could not create a design plan. Please try again.' }
 }
 
 export async function POST(req: NextRequest) {
@@ -262,6 +348,7 @@ ${JSON.stringify({
     offering: brief.offering || null,
     targetCustomer: brief.targetCustomer || null,
     primaryGoal: brief.goal || null,
+    secondaryGoals: normalizedBrief.strategy.secondaryGoals,
     requestedBrandFeel: brief.brandFeel || null,
     businessType: brief.template || null,
     description: brief.businessDescription || null,
@@ -289,95 +376,177 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
   }
 
   try {
-    const creativeDirection = await createCreativeDirection(apiKey, brief, blueprint)
-    if (!creativeDirection) {
+    const planningResult = await createCreativeDirection(apiKey, brief, blueprint)
+    if (!planningResult.plan) {
       await releaseReservation()
+      const busy = planningResult.code === 'AI_PROVIDER_BUSY'
+      const message = busy
+        ? 'Novux could not reach its AI design service after retrying the primary and fallback models. Your allowance was restored and your brief is still on this screen. Wait a minute, then retry from this review screen.'
+        : `Novux received a design response but could not approve it: ${planningResult.reason} Your allowance was restored and your brief is still on this screen. You can retry from this review screen.`
       return NextResponse.json({
-        error: 'The design planning stage could not complete. Your generation allowance was restored. Please try again.',
-        code: 'CREATIVE_DIRECTION_FAILED',
-      }, { status: 502 })
+        error: planningResult.code,
+        code: planningResult.code,
+        message,
+        details: planningResult.reason,
+      }, { status: busy ? 503 : 422 })
     }
+    const creativeDirection = planningResult.plan
     Object.assign(state, { creativePlan: creativeDirection })
     const generationPrompt = `${userPrompt}\n\nVALIDATED SITE PLAN AND DESIGN SYSTEM (JSON)\n${JSON.stringify(creativeDirection, null, 2)}\n\nFollow the approved sitemap, page purposes and design system closely. Do not replace them with a generic template. Every page must reflect its page-specific layout direction, and all unknown business facts must remain unknown or clearly marked as owner-editable placeholders.`
-    const generationRequest = {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      signal: AbortSignal.timeout(90_000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildStructuredGenerationSystemPrompt(blueprint) }] },
-        contents: [{ role: 'user', parts: [{ text: generationPrompt }] }],
-        generationConfig: {
-          maxOutputTokens: 12000,
-          responseMimeType: 'application/json',
-          temperature: 0.75,
-          thinkingConfig: { thinkingBudget: 1024 },
-        },
-      }),
-    } satisfies RequestInit
-
-    // Gemini can return transient overload/rate-limit responses. Retry twice
-    // before failing, without consuming the user's generation reservation.
-    let response: Response | null = null
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
-        generationRequest,
-      )
-      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) break
-      const retryAfter = Number(response.headers.get('retry-after'))
-      const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 5_000)
-        : 1_000 * (attempt + 1)
-      await new Promise(resolve => setTimeout(resolve, delayMs))
-    }
-
-    if (!response || !response.ok) {
-      const providerStatus = response?.status ?? 502
-      const providerMessage = response ? await response.text() : 'No response from AI provider'
-      console.error('Gemini generation error:', providerStatus, providerMessage.slice(0, 2_000))
-      await releaseReservation()
-      if ([429, 500, 502, 503, 504].includes(providerStatus)) {
-        return NextResponse.json({
-          error: 'ai_provider_busy',
-          message: 'The AI service is temporarily busy. Your generation allowance was restored. Please try again shortly.',
-        }, { status: 503 })
-      }
-      return NextResponse.json({
-        error: 'ai_provider_error',
-        message: 'The AI service rejected the request. Please contact support if this continues.',
-      }, { status: 502 })
-    }
-
-    const data = await response.json()
-    const candidate = data.candidates?.[0]
-    if (candidate?.finishReason !== 'STOP') {
-      console.error('Gemini did not finish the website:', candidate?.finishReason ?? 'missing finish reason')
-      await releaseReservation()
-      return NextResponse.json({
-        error: 'incomplete_generation',
-        message: 'The website was not generated completely. Please try again.',
-      }, { status: 502 })
-    }
-
-    const rawOutput = candidate?.content?.parts
-      ?.map((part: { text?: string }) => part.text ?? '')
-      .join('') ?? ''
-    let pages: Array<{ id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }>
+    const generationModels = [...new Set([
+      process.env.GEMINI_GENERATION_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+      process.env.GEMINI_GENERATION_FALLBACK_MODEL || process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash',
+    ])]
+    const retryableStatuses = new Set([408, 429, 500, 502, 503, 504])
+    const systemInstruction = buildStructuredGenerationSystemPrompt(blueprint)
+    let promptForAttempt = generationPrompt
+    let pages: Array<{ id: string; path: string; title: string; html: string; seo?: { title?: string; description?: string } }> = []
     let siteDocument: SiteDocument | null = null
-    try {
-      const parsed = JSON.parse(rawOutput.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
-      siteDocument = parseSiteDocument(parsed.siteDocument ?? parsed, creativeDirection)
-      if (!siteDocument) throw new Error('The structured site document did not pass schema validation')
-      Object.assign(state, { siteDocument })
-      const rendered = renderSiteDocument(siteDocument, creativeDirection)
-      pages = rendered.pages
-      if (!Array.isArray(pages) || pages.length < 3 || pages.length > 5) throw new Error('Invalid rendered page count')
-    } catch {
+    let lastFailure = 'The AI provider did not return a complete structured website.'
+    let lastProviderStatus = 0
+    let providerResponded = false
+
+    // Try the primary and fallback models. Invalid structured output gets one
+    // corrective retry with validation feedback; transient HTTP failures retry once.
+    for (const model of generationModels) {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        let response: Response
+        try {
+          response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+              signal: AbortSignal.timeout(90_000),
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ role: 'user', parts: [{ text: promptForAttempt }] }],
+                generationConfig: {
+                  maxOutputTokens: 12000,
+                  responseMimeType: 'application/json',
+                  temperature: 0.65,
+                  thinkingConfig: { thinkingBudget: 1024 },
+                },
+              }),
+            },
+          )
+        } catch (error) {
+          lastFailure = error instanceof Error && error.name === 'TimeoutError'
+            ? 'The website generation request timed out.'
+            : 'The website generation provider could not be reached.'
+          console.error('Structured website generation request failed:', {
+            model, attempt: attempt + 1, errorName: error instanceof Error ? error.name : 'UnknownError',
+          })
+          if (attempt === 0) {
+            await new Promise(resolve => setTimeout(resolve, 1_000))
+            continue
+          }
+          break
+        }
+
+        if (!response.ok) {
+          lastProviderStatus = response.status
+          lastFailure = `The AI provider returned HTTP ${response.status} during website generation.`
+          console.error('Structured website generation provider error:', {
+            model, status: response.status, attempt: attempt + 1,
+          })
+          if (retryableStatuses.has(response.status) && attempt === 0) {
+            const retryAfter = Number(response.headers.get('retry-after'))
+            const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+              ? Math.min(retryAfter * 1_000, 5_000)
+              : 1_000
+            await new Promise(resolve => setTimeout(resolve, delayMs))
+            continue
+          }
+          break
+        }
+
+        providerResponded = true
+        let data: { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }> }
+        try {
+          data = await response.json()
+        } catch {
+          lastFailure = 'The AI provider returned an unreadable response.'
+          console.warn('Structured website generation response was not valid JSON:', { model, attempt: attempt + 1 })
+          promptForAttempt = `${generationPrompt}\n\nCORRECTION: Your previous response was not valid JSON. Return one complete valid JSON site document only, with no Markdown fences or commentary. Follow the exact schema and include every planned page.`
+          continue
+        }
+
+        const candidate = data.candidates?.[0]
+        if (candidate?.finishReason !== 'STOP') {
+          lastFailure = candidate?.finishReason === 'MAX_TOKENS'
+            ? 'The AI response reached its output limit before the website was complete.'
+            : `The AI response ended before completion (${candidate?.finishReason ?? 'unknown finish reason'}).`
+          console.warn('Gemini did not finish the structured website:', {
+            model, finishReason: candidate?.finishReason ?? 'missing', attempt: attempt + 1,
+          })
+          promptForAttempt = `${generationPrompt}\n\nCORRECTION: Your previous response was incomplete. Return a shorter but complete site document with all planned pages and all required fields. Do not truncate the JSON.`
+          continue
+        }
+
+        const rawOutput = candidate?.content?.parts
+          ?.map((part: { text?: string }) => part.text ?? '')
+          .join('')
+          .trim() ?? ''
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(rawOutput.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
+        } catch {
+          lastFailure = 'The AI response was not valid website JSON.'
+          console.warn('Structured website JSON parsing failed:', { model, attempt: attempt + 1, responseLength: rawOutput.length })
+          promptForAttempt = `${generationPrompt}\n\nCORRECTION: Your previous response was not valid JSON. Return one complete valid JSON object only. Keep the content concise enough to include all pages and close every object and array.`
+          continue
+        }
+
+        const validationDiagnostics: string[] = []
+        const parsedRoot = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed as Record<string, unknown>
+          : {}
+        siteDocument = parseSiteDocument(parsedRoot.siteDocument ?? parsedRoot, creativeDirection, validationDiagnostics)
+        if (!siteDocument) {
+          lastFailure = validationDiagnostics[0] || 'The structured site document failed schema validation.'
+          console.warn('Structured website document failed validation:', {
+            model, attempt: attempt + 1, reasons: validationDiagnostics.slice(0, 5),
+            responseLength: rawOutput.length,
+          })
+          promptForAttempt = `${generationPrompt}\n\nCORRECTION REQUIRED: Your previous site document failed Novux validation: ${lastFailure}. Return a corrected complete site document. Include exactly the approved page paths, at least three sections per page, one hero first, valid section fields and destinations, and at least 90 words of useful copy per page. Use no unapproved image URLs. Return JSON only.`
+          siteDocument = null
+          continue
+        }
+
+        try {
+          const rendered = renderSiteDocument(siteDocument, creativeDirection)
+          pages = rendered.pages
+          if (!Array.isArray(pages) || pages.length < 3 || pages.length > 5) {
+            throw new Error(`Renderer returned ${Array.isArray(pages) ? pages.length : 0} pages`)
+          }
+          Object.assign(state, { siteDocument })
+          break
+        } catch (error) {
+          lastFailure = error instanceof Error ? error.message : 'The structured site document could not be rendered.'
+          console.error('Structured website rendering failed:', {
+            model, attempt: attempt + 1, errorName: error instanceof Error ? error.name : 'UnknownError',
+            reason: lastFailure.slice(0, 240),
+          })
+          siteDocument = null
+          promptForAttempt = `${generationPrompt}\n\nCORRECTION REQUIRED: The previous site document could not be rendered. Return a simpler complete document using only the exact supported section types and fields. Keep every approved page and ensure valid internal links. Return JSON only.`
+        }
+      }
+      if (siteDocument && pages.length >= 3) break
+      promptForAttempt = generationPrompt
+    }
+
+    if (!siteDocument || pages.length < 3) {
       await releaseReservation()
-      return NextResponse.json({ error: 'The website generator returned an incomplete multi-page project. Please try again.' }, { status: 502 })
+      const providerBusy = !providerResponded && retryableStatuses.has(lastProviderStatus)
+      return NextResponse.json({
+        error: providerBusy ? 'ai_provider_busy' : 'incomplete_generation',
+        code: providerBusy ? 'AI_PROVIDER_BUSY' : 'INCOMPLETE_SITE_DOCUMENT',
+        message: providerBusy
+          ? 'The AI service is temporarily unavailable after retries. Your allowance was restored and your brief is still on this screen. Please retry shortly.'
+          : 'Novux received a website response but could not validate a complete multi-page project, even after retrying with a fallback model. Your allowance was restored and your brief is still on this screen. Please retry from this review screen.',
+        details: lastFailure,
+      }, { status: providerBusy ? 503 : 502 })
     }
 
     const paths = pages.map(page => page?.path)
