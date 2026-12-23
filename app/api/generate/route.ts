@@ -106,37 +106,113 @@ async function createCreativeDirection(
   brief: GenerationBrief,
   blueprint: ReturnType<typeof buildDesignBlueprint>,
 ): Promise<CreativePlan | null> {
-  try {
-    const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
-      {
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'
+  const prompt = buildCreativeDirectionPrompt(brief, blueprint)
+  const maxAttempts = 3
+  const retryableStatuses = new Set([408, 429, 500, 502, 503, 504])
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(35_000),
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: buildCreativeDirectionPrompt(brief, blueprint) }] }],
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
             maxOutputTokens: 3_500,
             responseMimeType: 'application/json',
             temperature: 0.85,
           },
         }),
-      },
-    )
-    if (!response.ok) {
-      console.error('Creative direction planning failed:', response.status, (await response.text()).slice(0, 1_000))
-      return null
+      })
+
+      if (!response.ok) {
+        const providerBody = (await response.text()).slice(0, 1_000)
+        console.error('Creative direction provider response:', {
+          status: response.status,
+          attempt: attempt + 1,
+          body: providerBody,
+        })
+        if (retryableStatuses.has(response.status) && attempt < maxAttempts - 1) {
+          const retryAfter = Number(response.headers.get('retry-after'))
+          const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1_000, 5_000)
+            : Math.min(1_000 * (attempt + 1), 3_000)
+          await new Promise(resolve => setTimeout(resolve, delayMs))
+          continue
+        }
+        return null
+      }
+
+      const data = await response.json()
+      const candidate = data.candidates?.[0]
+      if (candidate?.finishReason !== 'STOP') {
+        console.error('Creative direction response was incomplete:', {
+          finishReason: candidate?.finishReason ?? 'missing',
+          attempt: attempt + 1,
+          promptFeedback: data.promptFeedback?.blockReason ?? null,
+        })
+        if (attempt < maxAttempts - 1) {
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
+          continue
+        }
+        return null
+      }
+
+      const raw = candidate?.content?.parts
+        ?.map((part: { text?: string }) => part.text ?? '')
+        .join('')
+        .trim() ?? ''
+      if (!raw) {
+        console.error('Creative direction response contained no text:', { attempt: attempt + 1 })
+        if (attempt < maxAttempts - 1) {
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
+          continue
+        }
+        return null
+      }
+
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(raw.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
+      } catch (error) {
+        console.error('Creative direction response contained invalid JSON:', {
+          attempt: attempt + 1,
+          error: error instanceof Error ? error.message : 'JSON parse failed',
+          responseLength: raw.length,
+        })
+        if (attempt < maxAttempts - 1) {
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
+          continue
+        }
+        return null
+      }
+
+      const plan = parseCreativePlan(parsed, blueprint, brief)
+      if (!plan) {
+        console.error('Creative direction response failed plan validation:', {
+          attempt: attempt + 1,
+          responseLength: raw.length,
+        })
+        if (attempt < maxAttempts - 1) {
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
+          continue
+        }
+      }
+      return plan
+    } catch (error) {
+      console.error('Creative direction request failed:', {
+        attempt: attempt + 1,
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorMessage: error instanceof Error ? error.message : 'Unknown provider request failure',
+      })
+      if (attempt === maxAttempts - 1) return null
+      await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)))
     }
-    const data = await response.json()
-    const candidate = data.candidates?.[0]
-    if (candidate?.finishReason !== 'STOP') return null
-    const raw = candidate?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('') ?? ''
-    const parsed = JSON.parse(raw.trim()) as unknown
-    return parseCreativePlan(parsed, blueprint, brief)
-  } catch (error) {
-    console.error('Creative direction planning error:', error)
-    return null
   }
+
+  return null
 }
 
 export async function POST(req: NextRequest) {
