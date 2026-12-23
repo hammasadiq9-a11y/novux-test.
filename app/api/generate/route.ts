@@ -101,120 +101,126 @@ async function repairSiteDocument(
   return null
 }
 
+type CreativeDirectionResult =
+  | { plan: CreativePlan; model: string }
+  | { plan: null; code: 'AI_PROVIDER_BUSY' | 'CREATIVE_PLAN_INVALID' | 'AI_PROVIDER_ERROR'; reason: string }
+
 async function createCreativeDirection(
   apiKey: string,
   brief: GenerationBrief,
   blueprint: ReturnType<typeof buildDesignBlueprint>,
-): Promise<CreativePlan | null> {
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'
+): Promise<CreativeDirectionResult> {
   const prompt = buildCreativeDirectionPrompt(brief, blueprint)
-  const maxAttempts = 3
+  const primaryModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash'
+  const models = [...new Set([primaryModel, fallbackModel])]
   const retryableStatuses = new Set([408, 429, 500, 502, 503, 504])
+  let sawProviderOverload = false
+  let lastValidationReason = ''
+  let lastProviderStatus = 0
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        signal: AbortSignal.timeout(35_000),
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            maxOutputTokens: 3_500,
-            responseMimeType: 'application/json',
-            temperature: 0.85,
-          },
-        }),
-      })
-
-      if (!response.ok) {
-        const providerBody = (await response.text()).slice(0, 1_000)
-        console.error('Creative direction provider response:', {
-          status: response.status,
-          attempt: attempt + 1,
-          body: providerBody,
-        })
-        if (retryableStatuses.has(response.status) && attempt < maxAttempts - 1) {
-          const retryAfter = Number(response.headers.get('retry-after'))
-          const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1_000, 5_000)
-            : Math.min(1_000 * (attempt + 1), 3_000)
-          await new Promise(resolve => setTimeout(resolve, delayMs))
-          continue
-        }
-        return null
-      }
-
-      const data = await response.json()
-      const candidate = data.candidates?.[0]
-      if (candidate?.finishReason !== 'STOP') {
-        console.error('Creative direction response was incomplete:', {
-          finishReason: candidate?.finishReason ?? 'missing',
-          attempt: attempt + 1,
-          promptFeedback: data.promptFeedback?.blockReason ?? null,
-        })
-        if (attempt < maxAttempts - 1) {
-          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
-          continue
-        }
-        return null
-      }
-
-      const raw = candidate?.content?.parts
-        ?.map((part: { text?: string }) => part.text ?? '')
-        .join('')
-        .trim() ?? ''
-      if (!raw) {
-        console.error('Creative direction response contained no text:', { attempt: attempt + 1 })
-        if (attempt < maxAttempts - 1) {
-          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
-          continue
-        }
-        return null
-      }
-
-      let parsed: unknown
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        parsed = JSON.parse(raw.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
-      } catch (error) {
-        console.error('Creative direction response contained invalid JSON:', {
-          attempt: attempt + 1,
-          error: error instanceof Error ? error.message : 'JSON parse failed',
-          responseLength: raw.length,
-        })
-        if (attempt < maxAttempts - 1) {
-          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
-          continue
-        }
-        return null
-      }
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            signal: AbortSignal.timeout(35_000),
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                maxOutputTokens: 3_500,
+                responseMimeType: 'application/json',
+                temperature: 0.75,
+              },
+            }),
+          },
+        )
 
-      const validationDiagnostics: string[] = []
-      const plan = parseCreativePlan(parsed, blueprint, brief, validationDiagnostics)
-      if (!plan) {
-        console.error('Creative direction response failed plan validation:', {
-          attempt: attempt + 1,
-          responseLength: raw.length,
-          reasons: validationDiagnostics,
-        })
-        if (attempt < maxAttempts - 1) {
-          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
+        if (!response.ok) {
+          lastProviderStatus = response.status
+          if (retryableStatuses.has(response.status)) sawProviderOverload = true
+          console.error('Creative direction provider request failed:', {
+            model, status: response.status, attempt: attempt + 1,
+          })
+          if (retryableStatuses.has(response.status) && attempt === 0) {
+            const retryAfter = Number(response.headers.get('retry-after'))
+            const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+              ? Math.min(retryAfter * 1_000, 5_000)
+              : 1_000
+            await new Promise(resolve => setTimeout(resolve, delayMs))
+            continue
+          }
+          break
+        }
+
+        const data = await response.json()
+        const candidate = data.candidates?.[0]
+        if (candidate?.finishReason !== 'STOP') {
+          lastValidationReason = candidate?.finishReason === 'SAFETY'
+            ? 'The provider blocked the design response. Review the brief and try again.'
+            : 'The provider returned an incomplete design response.'
+          console.error('Creative direction response incomplete:', {
+            model, finishReason: candidate?.finishReason ?? 'missing', attempt: attempt + 1,
+          })
           continue
         }
+
+        const raw = candidate?.content?.parts
+          ?.map((part: { text?: string }) => part.text ?? '')
+          .join('')
+          .trim() ?? ''
+        if (!raw) {
+          lastValidationReason = 'The provider returned an empty design response.'
+          continue
+        }
+
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(raw.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
+        } catch {
+          lastValidationReason = 'The provider returned malformed design data.'
+          console.error('Creative direction response was not valid JSON:', { model, responseLength: raw.length })
+          continue
+        }
+
+        const validationDiagnostics: string[] = []
+        const plan = parseCreativePlan(parsed, blueprint, brief, validationDiagnostics)
+        if (plan) {
+          console.info('Creative direction plan validated:', { model, attempt: attempt + 1 })
+          return { plan, model }
+        }
+
+        lastValidationReason = validationDiagnostics.slice(0, 3).join('; ') || 'The generated design did not pass validation.'
+        console.warn('Creative direction plan validation failed:', {
+          model, attempt: attempt + 1, reasons: validationDiagnostics.slice(0, 5),
+        })
+      } catch (error) {
+        lastProviderStatus = 0
+        sawProviderOverload = true
+        console.error('Creative direction request failed:', {
+          model,
+          attempt: attempt + 1,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        })
+        if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 750))
       }
-      return plan
-    } catch (error) {
-      console.error('Creative direction request failed:', {
-        attempt: attempt + 1,
-        errorName: error instanceof Error ? error.name : 'UnknownError',
-        errorMessage: error instanceof Error ? error.message : 'Unknown provider request failure',
-      })
-      if (attempt === maxAttempts - 1) return null
-      await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)))
     }
   }
 
-  return null
+  if (lastValidationReason) {
+    return { plan: null, code: 'CREATIVE_PLAN_INVALID', reason: lastValidationReason.slice(0, 500) }
+  }
+  if (sawProviderOverload) {
+    return {
+      plan: null,
+      code: 'AI_PROVIDER_BUSY',
+      reason: lastProviderStatus ? `The AI provider returned a temporary service error (HTTP ${lastProviderStatus}).` : 'The AI provider did not respond before the request timed out.',
+    }
+  }
+  return { plan: null, code: 'AI_PROVIDER_ERROR', reason: 'The AI provider could not create a design plan. Please try again.' }
 }
 
 export async function POST(req: NextRequest) {
@@ -367,14 +373,21 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
   }
 
   try {
-    const creativeDirection = await createCreativeDirection(apiKey, brief, blueprint)
-    if (!creativeDirection) {
+    const planningResult = await createCreativeDirection(apiKey, brief, blueprint)
+    if (!planningResult.plan) {
       await releaseReservation()
+      const busy = planningResult.code === 'AI_PROVIDER_BUSY'
+      const message = busy
+        ? 'Novux could not reach its AI design service after retrying the primary and fallback models. Your allowance was restored and your brief is saved. Wait a minute, then retry from this review screen.'
+        : `Novux received a design response but could not approve it: ${planningResult.reason} Your allowance was restored and your brief is saved. You can retry from this review screen.`
       return NextResponse.json({
-        error: 'The design planning stage could not complete. Your generation allowance was restored. Please try again.',
-        code: 'CREATIVE_DIRECTION_FAILED',
-      }, { status: 502 })
+        error: planningResult.code,
+        code: planningResult.code,
+        message,
+        details: planningResult.reason,
+      }, { status: busy ? 503 : 422 })
     }
+    const creativeDirection = planningResult.plan
     Object.assign(state, { creativePlan: creativeDirection })
     const generationPrompt = `${userPrompt}\n\nVALIDATED SITE PLAN AND DESIGN SYSTEM (JSON)\n${JSON.stringify(creativeDirection, null, 2)}\n\nFollow the approved sitemap, page purposes and design system closely. Do not replace them with a generic template. Every page must reflect its page-specific layout direction, and all unknown business facts must remain unknown or clearly marked as owner-editable placeholders.`
     const generationRequest = {
@@ -414,8 +427,8 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
 
     if (!response || !response.ok) {
       const providerStatus = response?.status ?? 502
-      const providerMessage = response ? await response.text() : 'No response from AI provider'
-      console.error('Gemini generation error:', providerStatus, providerMessage.slice(0, 2_000))
+      const providerMessage = response ? await response.text() : ''
+      console.error('Gemini generation error:', { status: providerStatus, responseLength: providerMessage.length })
       await releaseReservation()
       if ([429, 500, 502, 503, 504].includes(providerStatus)) {
         return NextResponse.json({
