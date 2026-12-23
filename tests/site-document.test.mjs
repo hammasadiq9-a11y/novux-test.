@@ -80,6 +80,15 @@ test('rejects dead internal actions, duplicate routes and missing page heroes', 
   assert.equal(parseSiteDocument(noHero, plan), null)
 })
 
+test('reports a precise parser rule when a multi-page document is rejected', () => {
+  const invalid = structuredClone(source)
+  invalid.pages[1].sections[0].variant = 'unsupported'
+  const diagnostics = []
+  assert.equal(parseSiteDocument(invalid, plan, diagnostics), null)
+  assert.equal(diagnostics.length, 1)
+  assert.match(diagnostics[0], /parser rule line/)
+})
+
 test('escapes business copy and rejects unsafe image URLs', () => {
   const copy = structuredClone(source)
   copy.pages[0].sections[0].heading = '<script>alert(1)</script>'
