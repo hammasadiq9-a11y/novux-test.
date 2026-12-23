@@ -381,8 +381,8 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
       await releaseReservation()
       const busy = planningResult.code === 'AI_PROVIDER_BUSY'
       const message = busy
-        ? 'Novux could not reach its AI design service after retrying the primary and fallback models. Your allowance was restored and your brief is saved. Wait a minute, then retry from this review screen.'
-        : `Novux received a design response but could not approve it: ${planningResult.reason} Your allowance was restored and your brief is saved. You can retry from this review screen.`
+        ? 'Novux could not reach its AI design service after retrying the primary and fallback models. Your allowance was restored and your brief is still on this screen. Wait a minute, then retry from this review screen.'
+        : `Novux received a design response but could not approve it: ${planningResult.reason} Your allowance was restored and your brief is still on this screen. You can retry from this review screen.`
       return NextResponse.json({
         error: planningResult.code,
         code: planningResult.code,
