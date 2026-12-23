@@ -108,6 +108,36 @@ function contrastRatio(left: string, right: string): number {
   return (values[0] + 0.05) / (values[1] + 0.05)
 }
 
+function mixHex(from: string, to: string, amount: number): string {
+  const channels = [1, 3, 5].map(index => {
+    const start = parseInt(from.slice(index, index + 2), 16)
+    const end = parseInt(to.slice(index, index + 2), 16)
+    return Math.round(start + (end - start) * amount).toString(16).padStart(2, '0')
+  })
+  return `#${channels.join('')}`
+}
+
+function ensureContrast(foreground: string, backgrounds: string[], minimum = 4.5): string | null {
+  if (backgrounds.every(background => contrastRatio(foreground, background) >= minimum)) return foreground
+
+  const candidates = ['#000000', '#ffffff']
+    .filter(target => backgrounds.every(background => contrastRatio(target, background) >= minimum))
+    .map(target => {
+      let low = 0
+      let high = 1
+      for (let index = 0; index < 20; index += 1) {
+        const middle = (low + high) / 2
+        const candidate = mixHex(foreground, target, middle)
+        if (backgrounds.every(background => contrastRatio(candidate, background) >= minimum)) high = middle
+        else low = middle
+      }
+      return { color: mixHex(foreground, target, high), adjustment: high }
+    })
+    .sort((left, right) => left.adjustment - right.adjustment)
+
+  return candidates[0]?.color ?? null
+}
+
 export function parseCreativePlan(
   input: unknown,
   blueprint: BlueprintInput,
@@ -172,13 +202,12 @@ export function parseCreativePlan(
     !subject || !treatment || !fallback || !interaction || !avoid
   ) return reject('required design fields missing or invalid (concept, rationale, palette hex values, typography, composition, imagery, interaction, or avoid)')
 
-  if (
-    contrastRatio(textColor, background) < 4.5 ||
-    contrastRatio(textColor, surface) < 4.5 ||
-    contrastRatio(muted, background) < 4.5 ||
-    contrastRatio(muted, surface) < 4.5 ||
-    contrastRatio(background, accent) < 4.5
-  ) return reject(`contrast thresholds failed: text/background=${contrastRatio(textColor, background).toFixed(2)}, text/surface=${contrastRatio(textColor, surface).toFixed(2)}, muted/background=${contrastRatio(muted, background).toFixed(2)}, muted/surface=${contrastRatio(muted, surface).toFixed(2)}, background/accent=${contrastRatio(background, accent).toFixed(2)} (minimum 4.5)`)
+  const accessibleText = ensureContrast(textColor, [background, surface])
+  const accessibleMuted = ensureContrast(muted, [background, surface])
+  const accessibleAccent = ensureContrast(accent, [background])
+  if (!accessibleText || !accessibleMuted || !accessibleAccent) {
+    return reject(`palette could not be corrected to WCAG AA contrast; text/background=${contrastRatio(textColor, background).toFixed(2)}, text/surface=${contrastRatio(textColor, surface).toFixed(2)}, muted/background=${contrastRatio(muted, background).toFixed(2)}, muted/surface=${contrastRatio(muted, surface).toFixed(2)}, background/accent=${contrastRatio(background, accent).toFixed(2)}`)
+  }
 
   return {
     schemaVersion: 1,
@@ -202,7 +231,7 @@ export function parseCreativePlan(
     designSystem: {
       concept,
       designRationale,
-      palette: { background, surface, text: textColor, muted, accent, accentUse },
+      palette: { background, surface, text: accessibleText, muted: accessibleMuted, accent: accessibleAccent, accentUse },
       typography: { display, body, hierarchy },
       composition: { hero, grid, sections, navigation },
       imagery: { subject, treatment, fallback },
