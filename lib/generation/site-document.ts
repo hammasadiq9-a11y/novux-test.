@@ -74,7 +74,7 @@ function action(value: unknown): SiteAction | null {
 }
 
 export function parseSiteDocument(input: unknown, plan: PlanInput, diagnostics: string[] = []): SiteDocument | null {
-  const reject = (reason: string): null => { diagnostics.push(reason); return reject('site document schema validation failed at parser rule line 2') }
+  const reject = (reason: string): null => { diagnostics.push(reason); return null }
   const root = object(input)
   const siteName = text(root.siteName, 120)
   const rawLogo = root.logo == null ? undefined : object(root.logo)
