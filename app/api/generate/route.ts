@@ -462,7 +462,7 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
         }
 
         providerResponded = true
-        let data: any
+        let data: { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }> }
         try {
           data = await response.json()
         } catch {
@@ -488,7 +488,7 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
           ?.map((part: { text?: string }) => part.text ?? '')
           .join('')
           .trim() ?? ''
-        let parsed: any
+        let parsed: unknown
         try {
           parsed = JSON.parse(rawOutput.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim())
         } catch {
@@ -499,7 +499,10 @@ Specify a complete, distinctive MULTI-PAGE website for ${brief.businessName}. Cr
         }
 
         const validationDiagnostics: string[] = []
-        siteDocument = parseSiteDocument(parsed.siteDocument ?? parsed, creativeDirection, validationDiagnostics)
+        const parsedRoot = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed as Record<string, unknown>
+          : {}
+        siteDocument = parseSiteDocument(parsedRoot.siteDocument ?? parsedRoot, creativeDirection, validationDiagnostics)
         if (!siteDocument) {
           lastFailure = validationDiagnostics[0] || 'The structured site document failed schema validation.'
           console.warn('Structured website document failed validation:', {
