@@ -66,6 +66,13 @@ test('validates and deterministically renders a structured multi-page site', () 
   assert.doesNotMatch(rendered.html, /<form\b/i)
 })
 
+test('does not report diagnostics for a valid structured site document', () => {
+  const diagnostics = []
+  const document = parseSiteDocument(source, plan, diagnostics)
+  assert.ok(document)
+  assert.deepEqual(diagnostics, [])
+})
+
 test('rejects dead internal actions, duplicate routes and missing page heroes', () => {
   const deadAction = structuredClone(source)
   deadAction.pages[0].sections[0].primaryAction.href = '/missing'
