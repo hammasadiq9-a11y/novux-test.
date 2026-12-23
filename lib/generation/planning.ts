@@ -112,14 +112,16 @@ export function parseCreativePlan(
   input: unknown,
   blueprint: BlueprintInput,
   brief: BriefInput,
+  diagnostics?: string[],
 ): CreativePlan | null {
+  const reject = (reason: string): null => { diagnostics?.push(reason); return null }
   const root = record(input)
   const palette = record(root.palette)
   const typography = record(root.typography)
   const composition = record(root.composition)
   const imagery = record(root.imagery)
   const rawPages = root.pageDirections
-  if (!Array.isArray(rawPages) || rawPages.length < 3 || rawPages.length > 5) return null
+  if (!Array.isArray(rawPages) || rawPages.length < 3 || rawPages.length > 5) return reject(`pageDirections must contain 3–5 items; received ${Array.isArray(rawPages) ? rawPages.length : typeof rawPages}`)
 
   const pages: PlannedPage[] = []
   for (const item of rawPages) {
@@ -127,12 +129,12 @@ export function parseCreativePlan(
     const path = safePagePath(page.path)
     const purpose = requiredText(page.purpose, 500)
     const layout = requiredText(page.layout, 900)
-    if (!path || !purpose || !layout) return null
+    if (!path || !purpose || !layout) return reject(`pageDirections item ${pages.length + 1} invalid: path=${Boolean(path)}, purpose=${Boolean(purpose)}, layout=${Boolean(layout)}`)
     pages.push({ path, purpose, layout })
   }
 
   const paths = pages.map(page => page.path)
-  if (!paths.includes('/') || new Set(paths).size !== paths.length) return null
+  if (!paths.includes('/') || new Set(paths).size !== paths.length) return reject(`page paths must include / and be unique; received ${paths.join(', ')}`)
   const requestedPages = brief.creativeBrief?.structure?.requiredPages ?? []
   if (requestedPages.length > 0 && requestedPages.length <= 5) {
     const plannedPaths = new Set(paths)
@@ -140,7 +142,7 @@ export function parseCreativePlan(
       const slug = label.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
       return label.toLowerCase() === 'home' ? '/' : `/${slug}`
     }
-    if (requestedPages.some(label => !plannedPaths.has(toPath(label)))) return null
+    if (requestedPages.some(label => !plannedPaths.has(toPath(label)))) return reject(`requested page paths missing: ${requestedPages.filter(label => !plannedPaths.has(toPath(label))).map(toPath).join(', ')}; planned: ${paths.join(', ')}`)
   }
 
   const concept = requiredText(root.concept, 180)
@@ -168,7 +170,7 @@ export function parseCreativePlan(
     !concept || !designRationale || !background || !surface || !textColor || !muted || !accent ||
     !accentUse || !display || !body || !hierarchy || !hero || !grid || !sections || !navigation ||
     !subject || !treatment || !fallback || !interaction || !avoid
-  ) return null
+  ) return reject('required design fields missing or invalid (concept, rationale, palette hex values, typography, composition, imagery, interaction, or avoid)')
 
   if (
     contrastRatio(textColor, background) < 4.5 ||
@@ -176,7 +178,7 @@ export function parseCreativePlan(
     contrastRatio(muted, background) < 4.5 ||
     contrastRatio(muted, surface) < 4.5 ||
     contrastRatio(background, accent) < 4.5
-  ) return null
+  ) return reject(`contrast thresholds failed: text/background=${contrastRatio(textColor, background).toFixed(2)}, text/surface=${contrastRatio(textColor, surface).toFixed(2)}, muted/background=${contrastRatio(muted, background).toFixed(2)}, muted/surface=${contrastRatio(muted, surface).toFixed(2)}, background/accent=${contrastRatio(background, accent).toFixed(2)} (minimum 4.5)`)
 
   return {
     schemaVersion: 1,
