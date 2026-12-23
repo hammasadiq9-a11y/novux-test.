@@ -189,11 +189,13 @@ async function createCreativeDirection(
         return null
       }
 
-      const plan = parseCreativePlan(parsed, blueprint, brief)
+      const validationDiagnostics: string[] = []
+      const plan = parseCreativePlan(parsed, blueprint, brief, validationDiagnostics)
       if (!plan) {
         console.error('Creative direction response failed plan validation:', {
           attempt: attempt + 1,
           responseLength: raw.length,
+          reasons: validationDiagnostics,
         })
         if (attempt < maxAttempts - 1) {
           await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)))
